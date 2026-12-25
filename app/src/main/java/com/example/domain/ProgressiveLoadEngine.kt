@@ -74,6 +74,8 @@ object ProgressiveLoadEngine {
         )
     }
 
+    const val GYM_EFFORT_STEP_KG: Float = 2.5f
+
     fun computeTarget(
         defaultLoadKg: Float,
         specTotalSets: Int,
@@ -87,7 +89,10 @@ object ProgressiveLoadEngine {
         manualOffsetKg: Float = 0f,
         daysPerWeek: Int = 5,
         trackWeekOverride: Int? = null,
-        intensityMode: WorkoutIntensityMode = WorkoutIntensityMode.MODERATE
+        intensityMode: WorkoutIntensityMode = WorkoutIntensityMode.MODERATE,
+        exerciseName: String = "",
+        lastLogs: Map<String, ExerciseLastLog> = emptyMap(),
+        previousLoggedLoadKg: Float? = null
     ): PrescribedExerciseTarget {
         val safeSessions = completedWorkoutsCount.coerceAtLeast(0)
         val track = computeFourWeekTrack(
@@ -113,7 +118,7 @@ object ProgressiveLoadEngine {
         val prescribedSets = when (intensityMode) {
             WorkoutIntensityMode.SIMPLE -> 3
             WorkoutIntensityMode.MODERATE -> baseSetsForLevel.coerceIn(3, 4)
-            WorkoutIntensityMode.EXTENSIVE -> (baseSetsForLevel + 1).coerceIn(3, 4)
+            WorkoutIntensityMode.EXTENSIVE -> (baseSetsForLevel + 1).coerceIn(3, 5)
         }
 
         // 2. Explicit Week-by-Week Rep / Hold Progression + Intensity Mode adjustment
@@ -166,9 +171,20 @@ object ProgressiveLoadEngine {
             }
         }
 
-        // 3. Bodyweight-Scaled Safe Load + 4-Week Load Steps + Simple/Moderate/Extensive Load Multiplier
-        val safeLoadKg = if (isBodyweight || defaultLoadKg <= 0f) {
+        // 3. Persistent Weight Memory First -> Fallback to Bodyweight/Tier Formula Only If Unlogged
+        val rememberedLoadKg: Float? = previousLoggedLoadKg?.takeIf { it > 0f }
+            ?: if (exerciseName.isNotBlank() && lastLogs.isNotEmpty()) {
+                val normKey = ApexCoachIntelligence.normalizeExerciseKey(exerciseName)
+                lastLogs[normKey]?.loadKg?.takeIf { it > 0f }
+            } else {
+                null
+            }
+
+        val safeLoadKg = if (isBodyweight || (defaultLoadKg <= 0f && rememberedLoadKg == null)) {
             0f
+        } else if (rememberedLoadKg != null) {
+            val adjusted = (rememberedLoadKg + manualOffsetKg).coerceAtLeast(2.0f)
+            ((adjusted * 2f).roundToInt() / 2f)
         } else {
             val referenceWeight = if (sex == BiologicalSex.FEMALE) 62f else 80f
             val bodyRatio = (bodyweightKg / referenceWeight).coerceIn(0.65f, 1.25f)
@@ -201,7 +217,9 @@ object ProgressiveLoadEngine {
             }
             val clamped = rawKg.coerceAtLeast(floorKg)
 
-            if (clamped < 15f) {
+            if (manualOffsetKg != 0f) {
+                ((clamped * 2f).roundToInt() / 2f)
+            } else if (clamped < 15f) {
                 clamped.roundToInt().toFloat()
             } else {
                 ((clamped / 2.5f).roundToInt() * 2.5f)
@@ -232,6 +250,58 @@ object ProgressiveLoadEngine {
             progressionBadge = badge,
             trackWeek = activeWeek
         )
+    }
+
+    private fun isLowerBodyOrCoreExercise(exerciseName: String): Boolean {
+        val lower = exerciseName.lowercase(java.util.Locale.US)
+        return listOf(
+            "squat", "leg", "glute", "hip", "thrust", "rdl", "deadlift",
+            "lunge", "calf", "abduct", "kickback", "hamstring", "quad",
+            "crunch", "core", "plank", "ab "
+        ).any { it in lower }
+    }
+
+    /**
+     * Resolves target weight for Body Focus packs, Challenges, and Custom Workouts:
+     * checks persisted exerciseLastLogs first before falling back to tier- + sex-scaled default load.
+     * Unisex challenge/pack default loads are male-normed, so female prescriptions apply
+     * evidence-based physiological scaling (~62% upper-body, ~80% lower-body).
+     */
+    fun resolveStandaloneWeightKg(
+        defaultLoadKg: Float,
+        loadMultiplier: Float = 1.0f,
+        isBodyweight: Boolean = false,
+        experience: ExperienceLevel = ExperienceLevel.BEGINNER_JOINT_SAFE,
+        manualOffsetKg: Float = 0f,
+        exerciseName: String = "",
+        lastLogs: Map<String, ExerciseLastLog> = emptyMap(),
+        sex: BiologicalSex = BiologicalSex.MALE,
+        bodyweightKg: Float = if (sex == BiologicalSex.FEMALE) 62f else 80f
+    ): Float {
+        if (isBodyweight) return 0f
+        val rememberedLoadKg = if (exerciseName.isNotBlank() && lastLogs.isNotEmpty()) {
+            val normKey = ApexCoachIntelligence.normalizeExerciseKey(exerciseName)
+            lastLogs[normKey]?.loadKg?.takeIf { it > 0f }
+        } else {
+            null
+        }
+        if (rememberedLoadKg != null) {
+            return (((rememberedLoadKg + manualOffsetKg).coerceAtLeast(2.0f)) * 2f).roundToInt() / 2f
+        }
+        val baseKg = (defaultLoadKg.takeIf { it > 0f } ?: 15f) * loadMultiplier
+        val mult = when (experience) {
+            ExperienceLevel.NEW_BEGINNER -> 0.40f
+            ExperienceLevel.BEGINNER_JOINT_SAFE -> 0.72f
+            ExperienceLevel.INTERMEDIATE -> 1.00f
+        }
+        val sexFactor = if (sex == BiologicalSex.FEMALE) {
+            if (isLowerBodyOrCoreExercise(exerciseName)) 0.80f else 0.62f
+        } else {
+            1.00f
+        }
+        val refWeight = if (sex == BiologicalSex.FEMALE) 62f else 80f
+        val bodyRatio = (bodyweightKg / refWeight).coerceIn(0.75f, 1.25f)
+        return (((baseKg * mult * sexFactor * bodyRatio) + manualOffsetKg).coerceAtLeast(2.0f) * 2f).roundToInt() / 2f
     }
 
     fun weightStepDeltaKg(currentLoadKg: Float): Float =
@@ -283,7 +353,10 @@ object ProgressiveLoadEngine {
         return if (loadKg % 1f == 0f) {
             "${loadKg.roundToInt()} kg"
         } else {
-            "${"%.1f".format(loadKg)} kg"
+            "${"%.1f".format(java.util.Locale.US, loadKg)} kg"
         }
     }
+
+    fun formatStepperWeightKg(loadKg: Float): String =
+        "${"%.1f".format(java.util.Locale.US, loadKg.coerceAtLeast(0f))} kg"
 }

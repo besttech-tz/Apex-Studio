@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -41,15 +43,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.IsApexDarkTheme
 import com.example.ui.theme.PureWhiteCard
-import com.example.ui.theme.RoyalBlue
 import com.example.ui.theme.SoftSurfaceTint
 import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
 import com.example.ui.theme.TimerAmber
 import kotlin.math.roundToInt
 
-private object MuscleMapBitmapCache {
+internal object MuscleMapBitmapCache {
     private val cache = object : LruCache<String, ImageBitmap>(2) {}
     private var sheetBitmap: Bitmap? = null
 
@@ -180,10 +182,10 @@ fun AnatomicalMuscleMapCard(
             ) {
                 Text(
                     text = "MUSCLES WORKED",
-                    fontSize = 11.sp,
-                    color = RoyalBlue,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.6.sp,
+                    fontSize = 12.sp,
+                    color = TextSecondarySlate,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
                     maxLines = 1
                 )
 
@@ -220,24 +222,24 @@ fun AnatomicalMuscleMapCard(
                 ) {
                     Text(
                         text = "Main Focus",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = TextSecondarySlate,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = primaryMuscles.distinct().take(3).joinToString(" • ").ifBlank { "Upper Body & Core" },
                         fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        lineHeight = 18.sp,
                         color = TextPrimarySlate,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.Bold
                     )
                     if (secondaryMuscles.isNotEmpty()) {
                         Text(
                             text = "Support: ${secondaryMuscles.distinct().take(2).joinToString(", ")}",
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
                             color = TextSecondarySlate,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Normal
                         )
                     }
                 }
@@ -259,6 +261,21 @@ private fun AnatomicalFigureFrame(
     bitmap: ImageBitmap?,
     spots: List<MuscleGlowSpot>
 ) {
+    val isDark = IsApexDarkTheme
+    val studioPlateBg = if (isDark) Color(0xFFE4E8F0) else Color.White
+    val darkSoftenFilter = remember(isDark) {
+        if (!isDark) null else ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    0.90f, 0f, 0f, 0f, 0f,
+                    0f, 0.91f, 0f, 0f, 0f,
+                    0f, 0f, 0.94f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -267,9 +284,9 @@ private fun AnatomicalFigureFrame(
             modifier = Modifier
                 .width(88.dp)
                 .height(144.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White)
-                .border(1.dp, CardBorderLight, RoundedCornerShape(10.dp)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(studioPlateBg)
+                .border(1.dp, CardBorderLight, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (bitmap != null) {
@@ -277,6 +294,7 @@ private fun AnatomicalFigureFrame(
                     bitmap = bitmap,
                     contentDescription = "$label muscle anatomy",
                     contentScale = ContentScale.Fit,
+                    colorFilter = darkSoftenFilter,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(vertical = 3.dp, horizontal = 2.dp)
@@ -305,9 +323,9 @@ private fun AnatomicalFigureFrame(
         }
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             color = TextSecondarySlate,
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.Medium
         )
     }
 }
@@ -326,9 +344,9 @@ private fun LegendDot(color: Color, label: String) {
         )
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             color = TextSecondarySlate,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Normal,
             softWrap = false,
             maxLines = 1
         )

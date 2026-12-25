@@ -20,19 +20,33 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +60,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,22 +78,33 @@ import com.example.domain.UnitFormatter
 import com.example.ui.ApexUiState
 import com.example.ui.components.FitnessAtmosphericContainer
 import com.example.ui.components.FramedStatCapsule
+import com.example.ui.components.MonthlyWorkoutHistorySheet
 import com.example.ui.components.WorkoutCoverResolver
 import com.example.ui.i18n.LocalAppStrings
 import java.time.LocalDate
+import androidx.compose.ui.text.TextStyle
 import com.example.ui.theme.CardBorderLight
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.OutfitDisplayFamily
+import com.example.ui.theme.PrimaryActionBlue
 import com.example.ui.theme.PureWhiteCard
 import com.example.ui.theme.SoftSurfaceTint
 import com.example.ui.theme.SubtleDivider
+import com.example.ui.theme.TextPrimarySlate
+import com.example.ui.theme.TextSecondarySlate
+import com.example.ui.theme.TimerAmber
+import com.example.ui.theme.TimerAmberLight
 import kotlin.math.roundToInt
 
-private val ProgInk = Color(0xFF0F172A)
-private val ProgSlate = Color(0xFF475569)
-private val ProgHairline = CardBorderLight
-private val ProgDivider = SubtleDivider
+private val ProgInk: Color get() = TextPrimarySlate
+private val ProgSlate: Color get() = TextSecondarySlate
+private val ProgHairline: Color get() = CardBorderLight
+private val ProgDivider: Color get() = SubtleDivider
 
 private val WEEKLY_FEEL_OPTIONS = listOf(
     "Clothes Fit Better",
@@ -111,8 +138,16 @@ fun ReportProgressScreen(
     onSimulateStagnation: () -> Unit = {},
     onLogProgressiveDrop: () -> Unit = {},
     onOpenPlanSettings: () -> Unit = {},
+    onImportProgressPhotoUri: (android.net.Uri) -> Unit = {},
+    onDeleteProgressPhoto: (String) -> Unit = {},
+    onActivateWeeklyStreakFreeze: () -> Unit = {},
+    onOpenProPaywallForFeature: (com.example.domain.ApexProFeatureGate) -> Unit = {},
+    onLogStrengthCurvePoint: (exerciseName: String, weightKg: Float, reps: Int) -> Unit = { _, _, _ -> },
+    onAddBodyMeasurement: (waistCm: Float, chestCm: Float, armsCm: Float, thighsCm: Float) -> Unit = { _, _, _, _ -> },
+    onDeleteBodyMeasurement: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
     val profile = uiState.profile
     val report = uiState.gapReport
@@ -142,173 +177,540 @@ fun ReportProgressScreen(
 
     val completedSetsCount = uiState.completedSetKeys.size
     val totalWorkoutsDone = profile.completedWorkoutsCount
-    val estSessionKcal = ProgressiveLoadEngine.estimateSessionCalories(
-        intensityMode = profile.workoutIntensity,
-        isHomeMode = profile.trainingEnvironment == TrainingEnvironment.HOME,
-        bodyweightKg = profile.bodyweightKg
-    )
-    val totalEstimatedKcalBurned = totalWorkoutsDone * estSessionKcal
+    val totalEstimatedKcalBurned = remember(profile.workoutHistory) {
+        profile.workoutHistory.sumOf { it.estimatedKcal }
+    }
+    val totalEstimatedMinutes = remember(profile.workoutHistory) {
+        profile.workoutHistory.sumOf { it.durationMinutes }
+    }
+    var showMonthlyHistorySheet by remember { mutableStateOf(false) }
+    var activeDetailDrawer by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val activeHistoryDates = remember(profile.workoutHistory) {
+        profile.workoutHistory.map { it.dateIso }.toSet()
+    }
+
+    if (showMonthlyHistorySheet) {
+        MonthlyWorkoutHistorySheet(
+            completedDateIsos = activeHistoryDates,
+            totalWorkoutsDone = totalWorkoutsDone,
+            totalKcalBurned = totalEstimatedKcalBurned,
+            totalMinutesTrained = totalEstimatedMinutes,
+            onDismiss = { showMonthlyHistorySheet = false }
+        )
+    }
 
     FitnessAtmosphericContainer(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 18.dp)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
                 .testTag("screen_progress_ledger"),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // 1. Dark-Scrimmed Studio Progress Header Banner + My Plan Pill
+            // 1. Clean Editorial Progress Header + My Plan Action Pill (Zero Heavy Banner Waste)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "CONSISTENCY & RESULTS",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ProgSlate,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        text = strings.progressTitle,
+                        fontFamily = OutfitDisplayFamily,
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        color = ProgInk,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    onClick = onOpenPlanSettings,
+                    shape = RoundedCornerShape(12.dp),
+                    color = PureWhiteCard,
+                    border = BorderStroke(1.dp, ProgHairline),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("btn_progress_open_my_plan")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "${strings.tabMyPlan} →",
+                            fontSize = 12.5.sp,
+                            color = ProgInk,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            // 2. Sleek Hairline-Divided 3-Column Summary Bar (Zero Box-in-Box Clutter)
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = ProgInk,
+                shape = RoundedCornerShape(16.dp),
+                color = PureWhiteCard,
                 border = BorderStroke(1.dp, ProgHairline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp)
-                    .shadow(4.dp, RoundedCornerShape(20.dp), spotColor = Color(0x140F172A))
+                    .testTag("card_progress_top_metrics")
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(id = WorkoutCoverResolver.bannerForProgress(profile.biologicalSex)),
-                        contentDescription = strings.progressTitle,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xEE090D16),
-                                        Color(0xCC0F172A),
-                                        Color(0x880F172A)
-                                    )
-                                )
-                            )
-                    )
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color.White.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = "CONSISTENCY & RESULTS",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    letterSpacing = 0.6.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
                             Text(
-                                text = strings.progressTitle,
-                                fontSize = 24.sp,
-                                lineHeight = 28.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold
+                                text = "$totalWorkoutsDone",
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ProgInk
                             )
                             Text(
-                                text = strings.progressSubtitle,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = Color.White.copy(alpha = 0.84f)
+                                text = "WORKOUTS",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = ProgSlate
+                            )
+                            Text(
+                                text = "$completedSetsCount sets",
+                                fontSize = 11.sp,
+                                color = ProgSlate.copy(alpha = 0.8f)
                             )
                         }
 
-                        Surface(
-                            onClick = onOpenPlanSettings,
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.White.copy(alpha = 0.94f),
-                            modifier = Modifier.testTag("btn_progress_open_my_plan")
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(38.dp)
+                                .background(ProgHairline)
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "${strings.tabMyPlan} →",
+                                text = "$totalEstimatedKcalBurned",
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ProgInk
+                            )
+                            Text(
+                                text = "KCAL",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = ProgSlate
+                            )
+                            Text(
+                                text = if (profile.workoutHistory.isNotEmpty()) {
+                                    "~${totalEstimatedKcalBurned / profile.workoutHistory.size}/session"
+                                } else {
+                                    "burned"
+                                },
+                                fontSize = 11.sp,
+                                color = ProgSlate.copy(alpha = 0.8f)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(38.dp)
+                                .background(ProgHairline)
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "$totalEstimatedMinutes",
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ProgInk
+                            )
+                            Text(
+                                text = "MINUTES",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp,
+                                color = ProgSlate
+                            )
+                            Text(
+                                text = "trained",
+                                fontSize = 11.sp,
+                                color = ProgSlate.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+
+                    if (profile.measurementsKnown) {
+                        HorizontalDivider(color = ProgHairline)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Current ${UnitFormatter.formatWeightRounded(profile.bodyweightKg, profile.useMetricUnits)} → Goal ${UnitFormatter.formatWeightRounded(report.targetBodyweightKg, profile.useMetricUnits)}",
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 12.sp,
-                                color = ProgInk,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                fontWeight = FontWeight.SemiBold,
+                                color = ProgInk
+                            )
+                            Text(
+                                text = report.honestTimeline.monthsRangeLabel,
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ProgSlate
                             )
                         }
                     }
                 }
             }
 
-            // 2. Crisp Framed Stat Capsules (Adapts cleanly whether Weight/Height are entered or skipped!)
+            // 2A-Sprint3. Weekly Coach Report Card, Muscle Recovery Heatmap, Progress Photos & Streak Freeze
+            val todayIso = remember { LocalDate.now().toString() }
+            val weeklyCoachReport = remember(
+                profile.workoutHistory,
+                profile.weeklyFrequency,
+                profile.consumedProteinGrams,
+                profile.exercisePrRecords,
+                profile.coachPersona,
+                profile.userFirstName,
+                uiState.currentStreakDays,
+                report.dailyProteinFloorGrams
+            ) {
+                com.example.domain.Sprint3IntelligenceEngine.buildWeeklyCoachReportCard(
+                    profile = profile,
+                    currentStreakDays = uiState.currentStreakDays,
+                    dailyProteinFloorG = report.dailyProteinFloorGrams
+                )
+            }
+            val muscleHeatmapStatuses = remember(profile.workoutHistory) {
+                com.example.domain.Sprint3IntelligenceEngine.computeMuscleRecoveryHeatmap(
+                    workoutHistory = profile.workoutHistory
+                )
+            }
+            val freezeAvailable = com.example.domain.Sprint3IntelligenceEngine.isWeeklyStreakFreezeAvailable(
+                lastFreezeIso = profile.lastStreakFreezeIso,
+                todayIso = todayIso
+            )
+            val freezeProtectedToday = com.example.domain.Sprint3IntelligenceEngine.isStreakProtectedToday(
+                lastFreezeIso = profile.lastStreakFreezeIso,
+                todayIso = todayIso
+            )
+            val daysUntilFreezeRefill = com.example.domain.Sprint3IntelligenceEngine.daysUntilNextStreakFreeze(
+                lastFreezeIso = profile.lastStreakFreezeIso,
+                todayIso = todayIso
+            )
+
+            val isHeatmapReportUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT,
+                profile.apexPlanTier
+            )
+            val isProgressPhotoUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                com.example.domain.ApexProFeatureGate.PROGRESS_PHOTO_SLIDER,
+                profile.apexPlanTier
+            )
+            val isStreakFreezeUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                com.example.domain.ApexProFeatureGate.STREAK_FREEZE_AND_MEALS,
+                profile.apexPlanTier
+            )
+
+            val disciplineSummary = remember(
+                profile.completedWorkoutsCount,
+                profile.workoutHistory.size,
+                uiState.currentStreakDays,
+                profile.exercisePrRecords.size,
+                profile.alarmDismissMission,
+                profile.consumedProteinGrams,
+                report.dailyProteinFloorGrams,
+                profile.bodyMeasurementLogs.size,
+                profile.progressPhotos.size
+            ) {
+                com.example.domain.ApexRetentionEngines.computeDisciplineProfile(
+                    profile = profile,
+                    currentStreakDays = uiState.currentStreakDays,
+                    dailyProteinFloorG = report.dailyProteinFloorGrams
+                )
+            }
+
+            val strengthSeries = remember(
+                profile.strengthCurvePoints,
+                profile.exercisePrRecords,
+                profile.exerciseLastLogs
+            ) {
+                com.example.domain.ApexRetentionEngines.buildMergedStrengthSeries(profile)
+            }
+
+            // Executive Progressive-Disclosure Modal Drawer for any selected analytics module
+            activeDetailDrawer?.let { drawerId ->
+                ProgressExecutiveDetailSheet(
+                    drawerId = drawerId,
+                    onDismiss = { activeDetailDrawer = null }
+                ) {
+                    when (drawerId) {
+                        "weekly_report" -> com.example.ui.components.WeeklyCoachReportCardView(
+                            report = weeklyCoachReport,
+                            persona = profile.coachPersona,
+                            isProUnlocked = isHeatmapReportUnlocked,
+                            onUnlockPro = {
+                                activeDetailDrawer = null
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT)
+                            }
+                        )
+                        "muscle_heatmap" -> com.example.ui.components.MuscleRecoveryHeatmapCard(
+                            statuses = muscleHeatmapStatuses,
+                            isProUnlocked = isHeatmapReportUnlocked,
+                            onUnlockPro = {
+                                activeDetailDrawer = null
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT)
+                            }
+                        )
+                        "progress_photos" -> com.example.ui.components.ProgressPhotoCompareCard(
+                            photos = profile.progressPhotos,
+                            useMetricUnits = profile.useMetricUnits,
+                            onImportPhotoUri = onImportProgressPhotoUri,
+                            onDeletePhoto = onDeleteProgressPhoto,
+                            isProUnlocked = isProgressPhotoUnlocked,
+                            onUnlockPro = {
+                                activeDetailDrawer = null
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.PROGRESS_PHOTO_SLIDER)
+                            }
+                        )
+                        "streak_shield" -> com.example.ui.components.WeeklyStreakFreezeCard(
+                            streakDays = uiState.currentStreakDays,
+                            freezeAvailable = freezeAvailable,
+                            protectedToday = freezeProtectedToday,
+                            daysUntilRefill = daysUntilFreezeRefill,
+                            onActivateFreeze = onActivateWeeklyStreakFreeze,
+                            isProUnlocked = isStreakFreezeUnlocked,
+                            onUnlockPro = {
+                                activeDetailDrawer = null
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.STREAK_FREEZE_AND_MEALS)
+                            }
+                        )
+                        "strength_curves" -> com.example.ui.components.StrengthCurveTrackerCard(
+                            strengthSeriesByExercise = strengthSeries,
+                            useMetricUnits = profile.useMetricUnits,
+                            onLogManualStrengthPoint = onLogStrengthCurvePoint
+                        )
+                        "body_tape" -> com.example.ui.components.BodyTapeMeasurementsCard(
+                            entries = profile.bodyMeasurementLogs,
+                            heightCm = profile.heightCm,
+                            useMetricUnits = profile.useMetricUnits,
+                            onAddMeasurement = onAddBodyMeasurement,
+                            onDeleteMeasurement = onDeleteBodyMeasurement
+                        )
+                        "discipline_rank" -> com.example.ui.components.DisciplineRankAndBadgesCard(
+                            summary = disciplineSummary
+                        )
+                    }
+                }
+            }
+
+            // ZONE 2: Executive 2x2 Coach Intelligence Hub (Zero scroll wall, zero noisy yellow promo banner)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("section_progress_coach_intelligence"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Coach Intelligence",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ProgInk
+                    )
+                    Text(
+                        text = if (profile.apexPlanTier.isPro) "PRO ACTIVE" else "TAP TO EXPLORE",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = ProgSlate
+                    )
+                }
+
+                val freshMusclesCount = muscleHeatmapStatuses.count {
+                    it.tier == com.example.domain.RecoveryReadinessTier.FRESH
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExecutiveIntelligenceTile(
+                        icon = Icons.Default.Assessment,
+                        title = "Weekly Grade",
+                        metric = if (isHeatmapReportUnlocked) weeklyCoachReport.grade else "Grade ${weeklyCoachReport.grade}",
+                        subtitle = if (isHeatmapReportUnlocked) "Coach report ready" else "7-day trial unlocks breakdown",
+                        isLocked = !isHeatmapReportUnlocked,
+                        testTag = "btn_unlock_weekly_report_pro",
+                        onClick = {
+                            if (isHeatmapReportUnlocked) {
+                                activeDetailDrawer = "weekly_report"
+                            } else {
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExecutiveIntelligenceTile(
+                        icon = Icons.Default.FitnessCenter,
+                        title = "Muscle Recovery",
+                        metric = "$freshMusclesCount/${muscleHeatmapStatuses.size} Fresh",
+                        subtitle = if (isHeatmapReportUnlocked) "6-zone recovery radar" else "See recovery by muscle",
+                        isLocked = !isHeatmapReportUnlocked,
+                        testTag = "btn_unlock_muscle_heatmap_pro",
+                        onClick = {
+                            if (isHeatmapReportUnlocked) {
+                                activeDetailDrawer = "muscle_heatmap"
+                            } else {
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExecutiveIntelligenceTile(
+                        icon = Icons.Default.CameraAlt,
+                        title = "Progress Photos",
+                        metric = "${profile.progressPhotos.size} Saved",
+                        subtitle = if (isProgressPhotoUnlocked) "Before / After slider" else "Private on-device slider",
+                        isLocked = !isProgressPhotoUnlocked,
+                        testTag = "btn_add_progress_photo",
+                        onClick = {
+                            if (isProgressPhotoUnlocked) {
+                                activeDetailDrawer = "progress_photos"
+                            } else {
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.PROGRESS_PHOTO_SLIDER)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExecutiveIntelligenceTile(
+                        icon = Icons.Default.Shield,
+                        title = "Streak Shield",
+                        metric = when {
+                            freezeProtectedToday -> "Active"
+                            freezeAvailable -> "1 Ready"
+                            else -> "${daysUntilFreezeRefill}d Wait"
+                        },
+                        subtitle = if (isStreakFreezeUnlocked) "Protects missed days" else "Guard your streak 1×/wk",
+                        isLocked = !isStreakFreezeUnlocked,
+                        testTag = "btn_activate_streak_freeze",
+                        onClick = {
+                            if (isStreakFreezeUnlocked) {
+                                activeDetailDrawer = "streak_shield"
+                            } else {
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.STREAK_FREEZE_AND_MEALS)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // ZONE 3: Unified Deep Tracking & Analytics Menu (Progressive Disclosure — 1 clean card instead of 3 tall walls)
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = PureWhiteCard,
                 border = BorderStroke(1.dp, ProgHairline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0E0F172A))
+                    .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0A0F172A))
+                    .testTag("card_progress_deep_tracking_hub")
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (profile.measurementsKnown) {
-                        FramedStatCapsule(
-                            label = "CURRENT",
-                            value = UnitFormatter.formatWeightRounded(profile.bodyweightKg, profile.useMetricUnits),
-                            subTag = "bodyweight",
-                            modifier = Modifier.weight(1f)
-                        )
-                        FramedStatCapsule(
-                            label = "GOAL",
-                            value = UnitFormatter.formatWeightRounded(report.targetBodyweightKg, profile.useMetricUnits),
-                            subTag = report.honestTimeline.monthsRangeLabel,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FramedStatCapsule(
-                            label = "WORKOUTS",
-                            value = "$totalWorkoutsDone",
-                            subTag = "~$totalEstimatedKcalBurned kcal",
-                            modifier = Modifier.weight(1f)
-                        )
-                    } else {
-                        FramedStatCapsule(
-                            label = "WORKOUTS",
-                            value = "$totalWorkoutsDone",
-                            subTag = "$completedSetsCount sets",
-                            modifier = Modifier.weight(1f)
-                        )
-                        FramedStatCapsule(
-                            label = "KCAL BURNED",
-                            value = "~$totalEstimatedKcalBurned",
-                            subTag = "~$estSessionKcal/workout",
-                            modifier = Modifier.weight(1f)
-                        )
-                        FramedStatCapsule(
-                            label = "GOAL TIME",
-                            value = report.honestTimeline.monthsRangeLabel,
-                            subTag = "honest pace",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "DEEP TRACKING & BENCHMARKS",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.7.sp,
+                        color = ProgSlate,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+                    )
+                    ExecutiveProgressMenuRow(
+                        icon = Icons.Default.ShowChart,
+                        title = "Strength Curves & PRs",
+                        subtitle = if (strengthSeries.isNotEmpty()) "${strengthSeries.size} lifts logged with e1RM trends" else "Track bench, squat, pull & overhead PRs",
+                        testTag = "row_open_strength_curves",
+                        onClick = { activeDetailDrawer = "strength_curves" }
+                    )
+                    HorizontalDivider(color = ProgDivider, modifier = Modifier.padding(horizontal = 16.dp))
+                    ExecutiveProgressMenuRow(
+                        icon = Icons.Default.Straighten,
+                        title = "Body Tape Measurements",
+                        subtitle = if (profile.bodyMeasurementLogs.isNotEmpty()) "${profile.bodyMeasurementLogs.size} tape entries • Waist-to-height ratio" else "Log waist, chest, arms & hips",
+                        testTag = "row_open_body_tape",
+                        onClick = { activeDetailDrawer = "body_tape" }
+                    )
+                    HorizontalDivider(color = ProgDivider, modifier = Modifier.padding(horizontal = 16.dp))
+                    ExecutiveProgressMenuRow(
+                        icon = Icons.Default.EmojiEvents,
+                        title = "Discipline Rank & Badges",
+                        subtitle = "${disciplineSummary.currentRank.title} • ${disciplineSummary.unlockedCount}/${disciplineSummary.badges.size} badges earned",
+                        testTag = "row_open_discipline_rank",
+                        onClick = { activeDetailDrawer = "discipline_rank" }
+                    )
                 }
             }
 
-            // 2B. 14-Day Streak & Daily Activity Strip
-            val activeHistoryDates = remember(profile.workoutHistory) {
-                profile.workoutHistory.map { it.dateIso }.toSet()
-            }
+            // 2B. History Strip + "All records" Monthly Calendar Trigger
             val last14Dates = remember {
                 val today = LocalDate.now()
                 (13 downTo 0).map { offset -> today.minusDays(offset.toLong()) }
@@ -333,9 +735,47 @@ fun ReportProgressScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Active Streak & 14-Day Log",
-                                fontSize = 15.sp,
+                                text = "History",
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
+                                color = ProgInk
+                            )
+                        }
+                        Surface(
+                            onClick = { showMonthlyHistorySheet = true },
+                            shape = RoundedCornerShape(999.dp),
+                            color = NeutralToggleTrack,
+                            border = BorderStroke(1.dp, ProgHairline),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("btn_progress_all_records")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "All records >",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ProgInk
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Active Streak & 14-Day Log",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = ProgInk
                             )
                             Text(
@@ -345,25 +785,39 @@ fun ReportProgressScreen(
                                     "Finish a workout today to ignite your Day 1 streak"
                                 },
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
                                 color = ProgSlate
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (uiState.currentStreakDays > 0) Color(0xFFFFF7ED) else SoftSurfaceTint,
+                            color = if (uiState.currentStreakDays > 0) TimerAmberLight else SoftSurfaceTint,
                             border = BorderStroke(
                                 1.dp,
-                                if (uiState.currentStreakDays > 0) Color(0xFFFED7AA) else ProgHairline
+                                if (uiState.currentStreakDays > 0) TimerAmber.copy(alpha = 0.45f) else ProgHairline
                             )
                         ) {
-                            Text(
-                                text = "🔥 ${uiState.currentStreakDays}d",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (uiState.currentStreakDays > 0) Color(0xFFC2410C) else ProgInk,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = if (uiState.currentStreakDays > 0) TimerAmber else ProgSlate,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "${uiState.currentStreakDays}d",
+                                    fontFamily = JetBrainsMonoFamily,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (uiState.currentStreakDays > 0) TimerAmber else ProgInk
+                                )
+                            }
                         }
                     }
 
@@ -409,12 +863,49 @@ fun ReportProgressScreen(
                                 }
                                 Text(
                                     text = date.dayOfWeek.name.first().toString(),
-                                    fontSize = 9.sp,
-                                    fontWeight = if (isToday || trained) FontWeight.ExtraBold else FontWeight.Medium,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isToday || trained) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isToday || trained) ProgInk else ProgSlate
                                 )
                             }
                         }
+                    }
+
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            com.example.system.TacticalAudioHaptics.triggerClickPulse(context)
+                            com.example.system.VictoryShareCardRenderer.shareStreakProgressCard(
+                                context = context,
+                                summary = com.example.system.StreakShareSummary(
+                                    athleteName = profile.userFirstName,
+                                    streakDays = uiState.currentStreakDays,
+                                    totalWorkoutsCompleted = profile.completedWorkoutsCount.coerceAtLeast(profile.workoutHistory.size),
+                                    weeklyGrade = weeklyCoachReport.grade,
+                                    persona = profile.coachPersona,
+                                    last14DaysTrainedFlags = last14Dates.map { it.toString() in activeHistoryDates }
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, ProgHairline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("btn_share_streak_card")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = strings.shareStreakCardCta,
+                            tint = ProgInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.shareStreakCardCta,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ProgInk
+                        )
                     }
                 }
             }
@@ -454,12 +945,14 @@ fun ReportProgressScreen(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = SoftSurfaceTint
+                        color = NeutralToggleTrack
                     ) {
                         Text(
                             text = report.honestTimeline.monthsRangeLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = JetBrainsMonoFamily,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = ProgInk,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -479,7 +972,7 @@ fun ReportProgressScreen(
                         .height(7.dp)
                         .clip(RoundedCornerShape(999.dp)),
                     color = ProgInk,
-                    trackColor = SoftSurfaceTint,
+                    trackColor = NeutralToggleTrack,
                     strokeCap = StrokeCap.Round
                 )
 
@@ -487,6 +980,7 @@ fun ReportProgressScreen(
                     text = "${report.honestTimeline.honestTruthHeadline} — First visible milestone: ${report.honestTimeline.firstVisibleMilestone}.",
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
+                    fontWeight = FontWeight.Normal,
                     color = ProgSlate
                 )
             }
@@ -519,8 +1013,10 @@ fun ReportProgressScreen(
                     )
                     Text(
                         text = "${profile.workoutHistory.size} saved",
+                        fontFamily = JetBrainsMonoFamily,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = ProgSlate
                     )
                 }
@@ -528,13 +1024,15 @@ fun ReportProgressScreen(
                 if (profile.workoutHistory.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = SoftSurfaceTint,
+                        color = InnerFrameSurface,
+                        border = BorderStroke(1.dp, InnerFrameBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "No completed sessions yet — finish Day 1 or any pack to record your workout receipt here.",
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
+                            fontWeight = FontWeight.Normal,
                             color = ProgSlate,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -560,25 +1058,30 @@ fun ReportProgressScreen(
                                 Text(
                                     text = rec.title,
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = ProgInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${rec.dateIso}  •  ${rec.durationMinutes} min  •  ${rec.setsCompleted} sets",
-                                    fontSize = 11.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
                                     color = ProgSlate
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = SoftSurfaceTint
+                                color = NeutralToggleTrack
                             ) {
                                 Text(
                                     text = "~${rec.estimatedKcal} kcal",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = ProgInk,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -628,21 +1131,21 @@ fun ReportProgressScreen(
                                 Surface(
                                     onClick = { selectedFeelTag = option },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) ProgInk else SoftSurfaceTint,
+                                    color = if (selected) ProgInk else NeutralToggleTrack,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 42.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("feel_chip_${option.lowercase().replace(" ", "_")}")
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
                                     ) {
                                         Text(
                                             text = option,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else ProgInk,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) OnInvertedInk else ProgInk,
                                             maxLines = 1
                                         )
                                     }
@@ -664,7 +1167,7 @@ fun ReportProgressScreen(
                         Text(
                             text = "Include Scale Weight",
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = ProgInk
                         )
                         Text(
@@ -673,7 +1176,8 @@ fun ReportProgressScreen(
                             } else {
                                 "Off — tracking mirror & strength wins only"
                             },
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
                             color = ProgSlate
                         )
                     }
@@ -685,7 +1189,7 @@ fun ReportProgressScreen(
                             checkedThumbColor = PureWhiteCard,
                             checkedTrackColor = ProgInk,
                             uncheckedThumbColor = ProgSlate,
-                            uncheckedTrackColor = SoftSurfaceTint
+                            uncheckedTrackColor = NeutralToggleTrack
                         )
                     )
                 }
@@ -699,25 +1203,42 @@ fun ReportProgressScreen(
                     )
                 }
 
-                // Tucked Optional Waist Link (Hidden by default so users aren't asked for waist cm!)
+                // Tucked Optional Waist Link (Hidden by default so users aren't asked for waist tape!)
                 if (showOptionalWaist) {
+                    val waistDisplay = if (profile.useMetricUnits) {
+                        "${"%.1f".format(java.util.Locale.US, draftWaistCm)} cm"
+                    } else {
+                        "${"%.1f".format(java.util.Locale.US, draftWaistCm / 2.54f)} in"
+                    }
+                    val waistStepCm = if (profile.useMetricUnits) 0.5f else 1.27f
                     SingleRowWeightStepper(
                         label = "WAIST TAPE (OPTIONAL)",
-                        valueText = "${"%.1f".format(draftWaistCm)} cm",
-                        onMinus = { draftWaistCm = (draftWaistCm - 0.5f).coerceAtLeast(50f) },
-                        onPlus = { draftWaistCm = (draftWaistCm + 0.5f).coerceAtMost(160f) }
+                        valueText = waistDisplay,
+                        onMinus = { draftWaistCm = (draftWaistCm - waistStepCm).coerceAtLeast(50f) },
+                        onPlus = { draftWaistCm = (draftWaistCm + waistStepCm).coerceAtMost(160f) }
                     )
                 } else {
-                    Text(
-                        text = "+ Add optional waist cm",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ProgSlate,
+                    Surface(
+                        onClick = { showOptionalWaist = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = InnerFrameSurface,
+                        border = BorderStroke(1.dp, InnerFrameBorder),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { showOptionalWaist = true }
-                            .padding(vertical = 2.dp)
-                    )
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("btn_add_optional_waist")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = if (profile.useMetricUnits) "+ Add optional waist (cm)" else "+ Add optional waist (in)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ProgSlate
+                            )
+                        }
+                    }
                 }
 
                 Button(
@@ -736,17 +1257,17 @@ fun ReportProgressScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                         .testTag("btn_submit_weekly_audit"),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ProgInk,
+                        containerColor = PrimaryActionBlue,
                         contentColor = Color.White
                     )
                 ) {
                     Text(
                         text = strings.saveCheckInCta,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -756,10 +1277,10 @@ fun ReportProgressScreen(
                     HorizontalDivider(color = ProgDivider)
                     Text(
                         text = "YOUR SAVED CHECK-INS",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = ProgSlate,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.4.sp
                     )
                     cleanAudits.take(4).forEach { log ->
                         val isNoScale = log.auditTag.startsWith("NO-SCALE • ")
@@ -771,6 +1292,8 @@ fun ReportProgressScreen(
                         ) {
                             Text(
                                 text = log.recordedDateIso,
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 12.sp,
                                 color = ProgSlate
                             )
@@ -782,7 +1305,7 @@ fun ReportProgressScreen(
                                 },
                                 fontSize = 12.sp,
                                 color = ProgInk,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -897,16 +1420,18 @@ private fun ProgressMetricCol(
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             color = ProgSlate,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.3.sp
         )
         Text(
             text = value,
+            fontFamily = JetBrainsMonoFamily,
+            style = TextStyle(fontFeatureSettings = "tnum"),
             fontSize = 16.sp,
             color = ProgInk,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1
         )
     }
@@ -921,7 +1446,8 @@ private fun SingleRowWeightStepper(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SoftSurfaceTint,
+        color = InnerFrameSurface,
+        border = BorderStroke(1.dp, InnerFrameBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -931,19 +1457,21 @@ private fun SingleRowWeightStepper(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = label,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = ProgSlate,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.3.sp
                 )
                 Text(
                     text = valueText,
+                    fontFamily = JetBrainsMonoFamily,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = 18.sp,
                     color = ProgInk,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -952,14 +1480,15 @@ private fun SingleRowWeightStepper(
                     onClick = onMinus,
                     shape = CircleShape,
                     color = PureWhiteCard,
-                    modifier = Modifier.size(40.dp)
+                    border = BorderStroke(1.dp, InnerFrameBorder),
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Remove,
                             contentDescription = "Decrease $label",
                             tint = ProgInk,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -967,14 +1496,15 @@ private fun SingleRowWeightStepper(
                     onClick = onPlus,
                     shape = CircleShape,
                     color = PureWhiteCard,
-                    modifier = Modifier.size(40.dp)
+                    border = BorderStroke(1.dp, InnerFrameBorder),
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Increase $label",
                             tint = ProgInk,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1040,6 +1570,186 @@ private fun HabitCheckRow(
                     .clip(CircleShape)
                     .border(1.5.dp, Color(0xFFCBD5E1), CircleShape)
             )
+        }
+    }
+}
+
+@Composable
+private fun ExecutiveIntelligenceTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    metric: String,
+    subtitle: String,
+    isLocked: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, ProgHairline),
+        modifier = modifier
+            .defaultMinSize(minHeight = 112.dp)
+            .shadow(2.dp, RoundedCornerShape(16.dp), spotColor = Color(0x0A0F172A))
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = SoftSurfaceTint,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = ProgInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                if (isLocked) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Pro feature",
+                        tint = TimerAmber,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = metric,
+                    fontFamily = JetBrainsMonoFamily,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ProgInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = title,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ProgInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = ProgSlate,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExecutiveProgressMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = SoftSurfaceTint,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = ProgInk,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ProgInk
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = ProgSlate,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = "Open $title",
+            tint = ProgSlate,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProgressExecutiveDetailSheet(
+    drawerId: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = HomeBackground,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.testTag("sheet_progress_detail_$drawerId")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            content()
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }

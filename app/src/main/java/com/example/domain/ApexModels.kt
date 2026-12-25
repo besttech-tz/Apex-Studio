@@ -16,13 +16,22 @@ enum class AgeTier(
     val representativeAge: Int,
     val metabolicFactor: Float
 ) {
-    UNDER_30("UNDER_30", "< 30", 25, 1.00f),
-    AGE_30_45("AGE_30_45", "30–45", 37, 0.96f),
-    AGE_45_PLUS("AGE_45_PLUS", "45+", 52, 0.91f);
+    // Mifflin-St Jeor already models age (-5 kcal/yr) and Pontzer et al. (Science, 2021)
+    // showed fat-free-mass-adjusted RMR stays flat ages 20–60; keep factor at 1.00f to avoid
+    // double-penalizing older users' BMR/TDEE.
+    UNDER_30("UNDER_30", "< 30", 28, 1.00f),
+    AGE_30_45("AGE_30_45", "30–45", 37, 1.00f),
+    AGE_45_PLUS("AGE_45_PLUS", "45+", 52, 1.00f);
 
     companion object {
         fun fromId(id: String?): AgeTier =
             entries.firstOrNull { it.id == id } ?: UNDER_30
+
+        fun fromAge(age: Int): AgeTier = when {
+            age < 30 -> UNDER_30
+            age <= 45 -> AGE_30_45
+            else -> AGE_45_PLUS
+        }
     }
 }
 
@@ -34,25 +43,25 @@ enum class ExperienceLevel(
 ) {
     NEW_BEGINNER(
         "NEW_BEGINNER",
-        "Never Trained",
-        "New to exercise • Light affordable kg, zero-jump impact & easier angles",
-        "First Time"
+        "Beginner",
+        "Beginner • Joint-safe angles, 70s rest & calm 2-0-1 setup",
+        "Beginner"
     ),
     BEGINNER_JOINT_SAFE(
         "BEGINNER_JOINT_SAFE",
-        "Trained Some",
-        "Know basic moves • Moderate load & natural rhythm",
-        "Regular"
+        "Intermediate",
+        "Intermediate • Progressive load, 55s rest & 2-1-1 peak squeeze",
+        "Intermediate"
     ),
     INTERMEDIATE(
         "INTERMEDIATE",
-        "Experienced",
-        "Lift regularly • Full load, full sets & controlled tension",
+        "Advanced",
+        "Advanced • Full load, 3-1-1 eccentric pause & 1 RIR intensity",
         "Advanced"
     );
 
     val isBeginnerSafe: Boolean
-        get() = this != INTERMEDIATE
+        get() = this == NEW_BEGINNER
 
     /**
      * Extra pre-set setup time BEFORE Rep 1 starts so beginners can get into position calmly
@@ -127,8 +136,8 @@ enum class WeeklyFrequency(
         id = "THREE_DAYS",
         daysCount = 3,
         title = "3 DAYS / WEEK",
-        subtitle = "Busy Schedule Essentials",
-        schedule = "Day 1: Push • Day 2: Pull • Day 3: Legs & Stomach (4 Days Off)",
+        subtitle = "Full Body 3× Weekly Essentials",
+        schedule = "Day 1: Full Body A • Day 2: Full Body B • Day 3: Full Body C (4 Days Off)",
         expectedHorizon = "12–14 Week Steady Build",
         tag = "MINIMUM EFFECTIVE"
     ),
@@ -148,7 +157,7 @@ enum class WeeklyFrequency(
         subtitle = "Best Muscle Combination Split",
         schedule = "Chest/Tri • Back/Bi • Legs/Stomach • Shoulders/Arms • Upper/Core",
         expectedHorizon = "8–10 Week Optimal Recomp",
-        tag = "★ COACH BEST CHOICE"
+        tag = "COACH BEST CHOICE"
     ),
     SIX_DAYS(
         id = "SIX_DAYS",
@@ -180,48 +189,48 @@ enum class CurrentBfBracket(
     val visceralFatLoad: String,
     val directBiologyCue: String
 ) {
-    // MALE 4 BIOLOGICAL STAGES
+    // MALE 4 STARTING STAGES
     BF_30_PLUS(
         id = "BF_30_PLUS",
         sex = BiologicalSex.MALE,
         stageNumber = 1,
         bfTag = "30%+ Body Fat",
-        label = "High Visceral Adipose",
-        shortTitle = "Stage 1: 30%+ Body Fat (High Visceral Adipose)",
+        label = "Higher Body Fat",
+        shortTitle = "Stage 1: 30%+ Body Fat (Higher Body Fat)",
         bodyFatPercent = 32.0f,
         code = "30%+",
-        descriptor = "High Visceral Adipose",
+        descriptor = "Higher Body Fat",
         waistToShoulderRatio = 1.04f,
-        visceralFatLoad = "HIGH (ELEVATED VISCERAL RESERVE)",
-        directBiologyCue = "Priority: Mobilize deep visceral adipose tissue with a sustained 450 kcal deficit, 10,000 daily steps, and joint-safe resistance training to preserve lean mass."
+        visceralFatLoad = "Steady Fat Loss Focus",
+        directBiologyCue = "Focus: Steady 450 kcal daily deficit, 8,000–10,000 daily steps, and joint-friendly strength work to keep muscle while dropping fat."
     ),
     BF_24_28(
         id = "BF_24_28",
         sex = BiologicalSex.MALE,
         stageNumber = 2,
         bfTag = "22–26% Body Fat",
-        label = "Protruding Abdomen / Soft Flanks",
-        shortTitle = "Stage 2: 22–26% Body Fat (Protruding Abdomen / Soft Flanks)",
+        label = "Soft Midsection",
+        shortTitle = "Stage 2: 22–26% Body Fat (Soft Midsection)",
         bodyFatPercent = 24.0f,
         code = "22–26%",
-        descriptor = "Protruding Abdomen / Soft Flanks",
+        descriptor = "Soft Midsection",
         waistToShoulderRatio = 0.92f,
-        visceralFatLoad = "MODERATE-HIGH (ABDOMINAL STORAGE)",
-        directBiologyCue = "Priority: Strip abdominal fat reserve with 400 kcal deficit while lifting to prevent loose muscle mass."
+        visceralFatLoad = "Waist & Belly Fat Focus",
+        directBiologyCue = "Focus: Trim waist fat with a consistent 400 kcal daily deficit while lifting heavy enough to protect and build lean muscle."
     ),
     BF_18_22(
         id = "BF_18_22",
         sex = BiologicalSex.MALE,
         stageNumber = 3,
         bfTag = "18–20% Body Fat",
-        label = "Skinny-Fat / Low Muscle Density",
-        shortTitle = "Stage 3: 18–20% Body Fat (Skinny-Fat / Low Muscle Density)",
+        label = "Lower Muscle Mass",
+        shortTitle = "Stage 3: 18–20% Body Fat (Lower Muscle Mass)",
         bodyFatPercent = 19.0f,
         code = "18–20%",
-        descriptor = "Skinny-Fat / Low Muscle Density",
+        descriptor = "Lower Muscle Mass",
         waistToShoulderRatio = 0.85f,
-        visceralFatLoad = "MODERATE (LOW MYOFIBRILLAR DENSITY)",
-        directBiologyCue = "Priority: Body recomposition. Lock in a strict 2.0g/kg protein floor and overload upper chest, lats, and lateral delts to replace soft midsection with dense muscle."
+        visceralFatLoad = "Lean Muscle & Tone Focus",
+        directBiologyCue = "Focus: Body recomposition. Hit your daily protein goal and build upper chest, back, and side shoulders to tighten your frame."
     ),
     BF_15(
         id = "BF_15",
@@ -234,66 +243,66 @@ enum class CurrentBfBracket(
         code = "12–15%",
         descriptor = "Lean Athletic Base",
         waistToShoulderRatio = 0.75f,
-        visceralFatLoad = "LOW (ATHLETIC BASELINE)",
-        directBiologyCue = "Priority: Precision V-taper hypertrophy. Maintain high protein intake and progressive tension on clavicular pectorals and lateral deltoids."
+        visceralFatLoad = "Lean Athletic Base",
+        directBiologyCue = "Focus: Clean muscle growth. Keep daily protein high and build upper chest and side shoulders with steady progressive overload."
     ),
 
-    // FEMALE 4 BIOLOGICAL STAGES
+    // FEMALE 4 STARTING STAGES (Evidence-based ACE female body-fat ranges)
     FEMALE_BF_32_PLUS(
         id = "FEMALE_BF_32_PLUS",
         sex = BiologicalSex.FEMALE,
         stageNumber = 1,
-        bfTag = "30%+ Body Fat",
-        label = "High Visceral Adipose",
-        shortTitle = "Stage 1: 30%+ Body Fat (High Visceral Adipose)",
-        bodyFatPercent = 33.0f,
-        code = "30%+",
-        descriptor = "High Visceral Adipose",
+        bfTag = "35%+ Body Fat",
+        label = "Higher Body Fat",
+        shortTitle = "Stage 1: 35%+ Body Fat (Higher Body Fat)",
+        bodyFatPercent = 37.0f,
+        code = "35%+",
+        descriptor = "Higher Body Fat",
         waistToShoulderRatio = 0.96f,
-        visceralFatLoad = "HIGH (ELEVATED ADIPOSE RESERVE)",
-        directBiologyCue = "Priority: Establish a sustainable 400 kcal daily deficit with 10,000 steps and joint-safe resistance training to steadily reduce visceral and subcutaneous fat."
+        visceralFatLoad = "Steady Fat Loss Focus",
+        directBiologyCue = "Focus: Sustainable 400 kcal daily deficit, 8,000–10,000 daily steps, and joint-friendly strength workouts for steady fat loss."
     ),
     FEMALE_BF_25_29(
         id = "FEMALE_BF_25_29",
         sex = BiologicalSex.FEMALE,
         stageNumber = 2,
-        bfTag = "22–26% Body Fat",
-        label = "Protruding Abdomen / Soft Flanks",
-        shortTitle = "Stage 2: 22–26% Body Fat (Protruding Abdomen / Soft Flanks)",
-        bodyFatPercent = 25.0f,
-        code = "22–26%",
-        descriptor = "Protruding Abdomen / Soft Flanks",
+        bfTag = "28–33% Body Fat",
+        label = "Soft Midsection",
+        shortTitle = "Stage 2: 28–33% Body Fat (Soft Midsection)",
+        bodyFatPercent = 30.0f,
+        code = "28–33%",
+        descriptor = "Soft Midsection",
         waistToShoulderRatio = 0.84f,
-        visceralFatLoad = "MODERATE (LOWER ABDOMEN & FLANK STORAGE)",
-        directBiologyCue = "Priority: Strip abdominal fat reserve with 400 kcal deficit while lifting to prevent loose muscle mass."
+        visceralFatLoad = "Waist & Hip Tone Focus",
+        directBiologyCue = "Focus: Trim midsection fat with a 400 kcal daily deficit while lifting to firm up legs, glutes, and upper posture."
     ),
     FEMALE_BF_20_24(
         id = "FEMALE_BF_20_24",
         sex = BiologicalSex.FEMALE,
         stageNumber = 3,
-        bfTag = "18–20% Body Fat",
-        label = "Skinny-Fat / Low Muscle Density",
-        shortTitle = "Stage 3: 18–20% Body Fat (Skinny-Fat / Low Muscle Density)",
-        bodyFatPercent = 20.0f,
-        code = "18–20%",
-        descriptor = "Skinny-Fat / Low Muscle Density",
+        bfTag = "23–27% Body Fat",
+        label = "Lower Muscle Mass",
+        shortTitle = "Stage 3: 23–27% Body Fat (Lower Muscle Mass)",
+        bodyFatPercent = 25.0f,
+        code = "23–27%",
+        descriptor = "Lower Muscle Mass",
         waistToShoulderRatio = 0.77f,
-        visceralFatLoad = "LOW-MODERATE (LOW MUSCLE TONE)",
-        directBiologyCue = "Priority: Body recomposition. Hit your daily protein floor and overload glutes, hamstrings, and shoulders to tighten waist-to-hip symmetry."
+        visceralFatLoad = "Lean Muscle & Tone Focus",
+        directBiologyCue = "Focus: Body recomposition. Hit your daily protein goal and build glutes, hamstrings, and shoulders for balanced strength and shape."
     ),
     FEMALE_BF_LEAN_BASE(
         id = "FEMALE_BF_LEAN_BASE",
         sex = BiologicalSex.FEMALE,
         stageNumber = 4,
-        bfTag = "12–15% Body Fat",
+        bfTag = "18–21% Body Fat",
         label = "Lean Athletic Base",
-        shortTitle = "Stage 4: 12–15% Body Fat (Lean Athletic Base)",
-        bodyFatPercent = 16.5f,
-        code = "12–15%",
+        shortTitle = "Stage 4: 18–21% Body Fat (Lean Athletic Base)",
+        bodyFatPercent = 20.0f,
+        code = "18–21%",
         descriptor = "Lean Athletic Base",
         waistToShoulderRatio = 0.70f,
-        visceralFatLoad = "LOW (ATHLETIC BASELINE)",
-        directBiologyCue = "Priority: Precision sculpting and muscular density. Fuel recovery with high protein intake while progressing glute, hamstring, and shoulder loads."
+        visceralFatLoad = "Lean Athletic Base",
+        directBiologyCue = "Focus: Lean strength and sculpting. Fuel recovery with daily protein while steadily progressing glute, leg, and shoulder workouts."
     );
 
     companion object {
@@ -781,38 +790,59 @@ object CombatSplitCatalog {
         val archetype = GoalTrainingArchetype.resolve(goalCardId, goalBracket, frame)
         val sexLabel = if (sex == BiologicalSex.FEMALE) "Female" else "Male"
         val envLabel = if (environment == com.example.data.local.TrainingEnvironment.GYM) "Gym Stations" else "Home Bodyweight"
-        val headline = "$sexLabel • ${frame.shortLabel} → ${archetype.displayTitle(sex)} ($envLabel)"
+        val headline = when {
+            frame == StartingFrameCategory.HEAVY_OBESE && archetype == GoalTrainingArchetype.FAT_LOSS_SLIM ->
+                "Phase 1 Fat-Loss Priority • ${frame.shortLabel} → ${archetype.displayTitle(sex)} ($envLabel)"
+            frame == StartingFrameCategory.HEAVY_OBESE ->
+                "Phase 1 Fat-Loss First → ${archetype.displayTitle(sex)} ($envLabel)"
+            else ->
+                "$sexLabel • ${frame.shortLabel} → ${archetype.displayTitle(sex)} ($envLabel)"
+        }
 
-        val repScheme = when (archetype) {
-            GoalTrainingArchetype.FAT_LOSS_SLIM -> "3 Sets × 15 Reps • Metabolic Calorie Burn"
-            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> "3 Sets × 12–15 Reps • Sleek Definition"
-            GoalTrainingArchetype.PROPORTION_SCULPT -> "3–4 Sets × 10–12 Reps • Shape & Proportion"
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (sex == BiologicalSex.FEMALE) {
+        val repScheme = when {
+            frame == StartingFrameCategory.HEAVY_OBESE && archetype == GoalTrainingArchetype.FAT_LOSS_SLIM ->
+                "3 Sets × 15 Reps • Joint-Safe Fat-Burn Compounds"
+            frame == StartingFrameCategory.HEAVY_OBESE ->
+                "3 Sets × 12–15 Reps • Phase-1 Fat Burn + Muscle Retention"
+            archetype == GoalTrainingArchetype.FAT_LOSS_SLIM ->
+                "3 Sets × 15 Reps • Metabolic Calorie Burn"
+            archetype == GoalTrainingArchetype.ATHLETIC_SLEEK_TONE ->
+                "3 Sets × 12–15 Reps • Sleek Athletic Definition"
+            archetype == GoalTrainingArchetype.PROPORTION_SCULPT ->
+                "3–4 Sets × 10–12 Reps • Proportion & Taper Sculpt"
+            sex == BiologicalSex.FEMALE ->
                 "4 Sets × 10–12 Reps • Progressive Curve Hypertrophy"
-            } else {
-                "4 Sets × 8–10 Reps • Progressive Mass & Strength"
-            }
+            else ->
+                "4 Sets × 8–10 Reps • Heavy Mass & Strength Overload"
         }
 
         val summary = when (sex) {
             BiologicalSex.FEMALE -> when (archetype) {
                 GoalTrainingArchetype.FAT_LOSS_SLIM -> when (frame) {
                     StartingFrameCategory.HEAVY_OBESE ->
-                        "Joint-protected sleds, seated cables, and standing core tension keep heart rate burning fat safely without knee impact."
+                        "Phase 1 cuts fat safely first: joint-protected sleds, seated cables, and standing core burn maximum calories with zero knee impact."
                     StartingFrameCategory.SLIM_UNDERWEIGHT ->
                         "Gentle toning tension firms the waist and lifts posture without burning away healthy feminine curves."
                     StartingFrameCategory.AVERAGE_RECOMP ->
                         "High-output lower-body & posture stations maximize calorie burn while cinching the waistline."
                 }
                 GoalTrainingArchetype.ATHLETIC_SLEEK_TONE ->
-                    "Balanced glute-hamstring lines, sleek shoulder posture, and weighted core control without bulky upper-body mass."
+                    if (frame == StartingFrameCategory.HEAVY_OBESE) {
+                        "Phase 1 drops midsection fat first via 3×12–15 joint-safe glute, back, and core stations before sharpening sleek lines."
+                    } else {
+                        "Balanced glute-hamstring lines, sleek shoulder posture, and weighted core control without bulky upper-body mass."
+                    }
                 GoalTrainingArchetype.PROPORTION_SCULPT ->
-                    "Upper-glute shelf builders + back-and-shoulder posture create a lifted booty and visibly narrower waist ratio."
+                    if (frame == StartingFrameCategory.HEAVY_OBESE) {
+                        "Phase 1 slims the waist & burns fat first while guided glute-shelf and back stations protect knees and lower back."
+                    } else {
+                        "Upper-glute shelf builders + back-and-shoulder posture create a lifted booty and visibly narrower waist ratio."
+                    }
                 GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> when (frame) {
                     StartingFrameCategory.SLIM_UNDERWEIGHT ->
                         "Built for slim frames adding feminine curves: progressive hip thrusts, abductors, RDLs, and zero calorie-wasting cardio circuits."
                     StartingFrameCategory.HEAVY_OBESE ->
-                        "Guided glute & back stations reshape hips and posture cleanly while protecting knees and lower back."
+                        "Phase 1 trims excess waist & hip fat first using 3×12–15 guided glute and core compounds so your natural hourglass curves emerge cleanly."
                     StartingFrameCategory.AVERAGE_RECOMP ->
                         "4-set progressive glute, thigh, and hourglass upper-posture programming for fuller lower-body curves."
                 }
@@ -820,21 +850,29 @@ object CombatSplitCatalog {
             BiologicalSex.MALE -> when (archetype) {
                 GoalTrainingArchetype.FAT_LOSS_SLIM -> when (frame) {
                     StartingFrameCategory.HEAVY_OBESE ->
-                        "Guided chest-supported rows, sled leg presses, and cable core stations torch calories while protecting knees and spine."
+                        "Phase 1 prioritizes fat reduction: multi-joint chest-supported rows, sled leg presses, dips, and core waist torch — zero wasted bicep-curl filler."
                     StartingFrameCategory.SLIM_UNDERWEIGHT ->
                         "Clean compound tension builds lean chest, shoulder, and abs definition without wasting muscle."
                     StartingFrameCategory.AVERAGE_RECOMP ->
-                        "15-rep compound gym stations keep metabolic output high while preserving chest, back, and shoulder muscle."
+                        "15-rep multi-joint compound stations keep calorie burn high while preserving chest, back, and shoulder muscle."
                 }
                 GoalTrainingArchetype.ATHLETIC_SLEEK_TONE ->
-                    "Athletic upper-lower balance with crisp 12–15 rep tension and weighted cable core definition."
+                    if (frame == StartingFrameCategory.HEAVY_OBESE) {
+                        "Phase 1 burns belly fat first with 3×12–15 guided compounds and core finishers before revealing six-pack definition."
+                    } else {
+                        "Athletic upper-lower balance with crisp 12–15 rep tension, bodyweight/dip control, and weighted cable core definition."
+                    }
                 GoalTrainingArchetype.PROPORTION_SCULPT ->
-                    "Prioritizes side-shoulder width, upper-chest shelf, and wide lats for an unmistakable V-taper waist ratio."
+                    if (frame == StartingFrameCategory.HEAVY_OBESE) {
+                        "Phase 1 shrinks the waist with 12–15 rep metabolic compounds while building broad upper-back & shoulder structure."
+                    } else {
+                        "Prioritizes side-shoulder width, upper-chest shelf, and wide lats for an unmistakable V-taper waist ratio."
+                    }
                 GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> when (frame) {
                     StartingFrameCategory.SLIM_UNDERWEIGHT ->
-                        "Hardgainer mass blueprint: 4x8–10 heavy compounds for thick chest, back, arms, and legs—zero filler cardio."
+                        "Hardgainer mass blueprint: 4×8–10 heavy compounds for thick chest, back, arms, and legs—zero filler cardio."
                     StartingFrameCategory.HEAVY_OBESE ->
-                        "Heavy guided machines and supported rows channel body mass into dense chest, back, shoulder, and leg strength."
+                        "Phase 1 drops heavy body fat first using 3×12 guided presses, rows, sleds, and core burn instead of premature bulking."
                     StartingFrameCategory.AVERAGE_RECOMP ->
                         "4-set progressive overload across primary presses, rows, and leg compounds for dense size and strength."
                 }
@@ -1035,8 +1073,8 @@ object CombatSplitCatalog {
     private fun exAssistedOrBenchDips(id: String, order: Int, sets: Int, reps: Int, isJointSafe: Boolean) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = if (isJointSafe) "Assisted Dip Machine" else "Parallel-Bar / Bench Chest Dips",
-        modalityTag = if (isJointSafe) "Counterweight Dip Station" else "Gym Dip Station",
+        name = if (isJointSafe) "Seated Bench Tricep Dips" else "Parallel-Bar Chest Dips",
+        modalityTag = if (isJointSafe) "Gym Flat Bench" else "Parallel Dip Station",
         targetMuscle = "Lower Chest & Triceps",
         primaryMuscle = "Triceps & Lower Chest",
         secondaryMuscle = "Front Shoulders",
@@ -1069,19 +1107,19 @@ object CombatSplitCatalog {
         executionCue = "Lock thighs under pad and drive elbows straight down toward your hips."
     )
 
-    private fun exChestSupportedRow(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 40f) = CombatExerciseSpec(
+    private fun exChestSupportedRow(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 22f) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = "Chest-Supported Machine Row",
-        modalityTag = "Joint-Safe Chest Pad",
+        name = "One-Arm Dumbbell Row",
+        modalityTag = "Flat Bench • Dumbbell",
         targetMuscle = "Mid-Back Thickness",
-        primaryMuscle = "Mid-Back",
+        primaryMuscle = "Mid-Back & Lats",
         secondaryMuscle = "Rear Delts & Biceps",
         totalSets = sets,
         targetRepsCount = reps,
         repPrescription = "$reps reps",
-        defaultLoadKg = loadKg,
-        executionCue = "Keep chest braced against pad, pull elbows past ribs, and pinch shoulder blades 1s."
+        defaultLoadKg = (loadKg * 0.5f).coerceAtLeast(10f),
+        executionCue = "Brace one hand and knee on bench, pull dumbbell toward hip, and pinch shoulder blade 1s."
     )
 
     private fun exSeatedCableRow(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 42f) = CombatExerciseSpec(
@@ -1184,8 +1222,8 @@ object CombatSplitCatalog {
     private fun exPreacherOrCableCurl(id: String, order: Int, sets: Int, reps: Int, usePreacher: Boolean, loadKg: Float = 20f) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = if (usePreacher) "Machine Preacher Curl" else "Cable EZ-Bar Bicep Curl",
-        modalityTag = if (usePreacher) "Padded Preacher Station" else "Low Cable Pulley",
+        name = if (usePreacher) "EZ-Bar Standing Bicep Curl" else "Cable EZ-Bar Bicep Curl",
+        modalityTag = if (usePreacher) "EZ-Curl Bar" else "Low Cable Pulley",
         targetMuscle = "Biceps",
         primaryMuscle = "Biceps",
         secondaryMuscle = "Forearms",
@@ -1301,19 +1339,19 @@ object CombatSplitCatalog {
         executionCue = "Extend smoothly to full quad lock and hold 1 second at the top."
     )
 
-    private fun exHipAbductor(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 42f) = CombatExerciseSpec(
+    private fun exHipAbductor(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 20f) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = "Seated Hip Abductor Machine",
-        modalityTag = "Pin-Loaded Glute Machine",
-        targetMuscle = "Upper & Outer Glutes",
-        primaryMuscle = "Upper Glutes",
-        secondaryMuscle = "Outer Hip",
+        name = "Dumbbell Sumo Squat",
+        modalityTag = "Wide-Stance Dumbbell",
+        targetMuscle = "Glutes & Inner-Outer Hip",
+        primaryMuscle = "Glutes",
+        secondaryMuscle = "Inner Thighs & Hips",
         totalSets = sets,
         targetRepsCount = reps,
         repPrescription = "$reps reps",
-        defaultLoadKg = loadKg,
-        executionCue = "Press knees outward smoothly and hold outer-glute contraction 1 second."
+        defaultLoadKg = (loadKg * 0.5f).coerceAtLeast(12f),
+        executionCue = "Wide stance with toes angled 30° out — hold dumbbell at center and drive through heels."
     )
 
     private fun exCableKickback(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 14f) = CombatExerciseSpec(
@@ -1364,8 +1402,8 @@ object CombatSplitCatalog {
     private fun exCaptainsChairKneeRaise(id: String, order: Int, sets: Int, reps: Int = 15) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = "Captain's Chair Knee Raise",
-        modalityTag = "Back-Supported Core Tower",
+        name = "Hanging Knee Raises",
+        modalityTag = "Pull-Up / Dip Bar",
         targetMuscle = "Lower Abs & Flat Stomach",
         primaryMuscle = "Lower Abs",
         secondaryMuscle = "Obliques",
@@ -1373,7 +1411,7 @@ object CombatSplitCatalog {
         targetRepsCount = reps,
         repPrescription = "$reps reps",
         defaultLoadKg = 0f,
-        executionCue = "Brace lower back against pad, curl pelvis upward, and lower over 2 seconds."
+        executionCue = "Grip bar firmly, curl pelvis upward without swinging, and lower over 2 seconds."
     )
 
     private fun exKneelingCableCrunch(id: String, order: Int, sets: Int, reps: Int = 15, loadKg: Float = 24f) = CombatExerciseSpec(
@@ -1391,20 +1429,186 @@ object CombatSplitCatalog {
         executionCue = "Exhale all air as you curl ribcage down toward pelvis—hips stay stationary."
     )
 
-    private fun exCablePallofHold(id: String, order: Int, sets: Int, seconds: Int = 40, loadKg: Float = 10f) = CombatExerciseSpec(
+    private fun exCablePallofHold(id: String, order: Int, sets: Int, seconds: Int = 40, loadKg: Float = 0f) = CombatExerciseSpec(
         id = id,
         orderIndex = order,
-        name = "Standing Cable Pallof Core Hold",
-        modalityTag = "Cable Waist Cincher",
+        name = "Weighted Ab Plank Hold",
+        modalityTag = "Gym Mat • Deep Core",
         targetMuscle = "Deep Core & Waistline",
         primaryMuscle = "Deep Core & Obliques",
         secondaryMuscle = "Glutes & Posture",
         totalSets = sets,
         targetRepsCount = seconds,
         repPrescription = "00:$seconds",
-        defaultLoadKg = loadKg,
-        executionCue = "Stand sideways to cable pulley, press handle straight in front of sternum, and brace tight."
+        defaultLoadKg = 0f,
+        executionCue = "Forearms braced on mat, tuck pelvis slightly, squeeze glutes, and hold one rigid line."
     )
+
+    private fun exSeatedDbLateralRaise(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 8f) = CombatExerciseSpec(
+        id = id,
+        orderIndex = order,
+        name = "Seated Dumbbell Lateral Raise",
+        modalityTag = "Dumbbells • Side Delts",
+        targetMuscle = "Side Shoulders (Taper)",
+        primaryMuscle = "Side Shoulders",
+        secondaryMuscle = "Upper Back",
+        totalSets = sets,
+        targetRepsCount = reps,
+        repPrescription = "$reps reps",
+        defaultLoadKg = loadKg,
+        executionCue = "Sit tall, lift light dumbbells to shoulder height without shrugging, and lower over 2s."
+    )
+
+    private fun exStandingPallofPress(id: String, order: Int, sets: Int, reps: Int = 12, loadKg: Float = 12f) = CombatExerciseSpec(
+        id = id,
+        orderIndex = order,
+        name = "Standing Cable Pallof Press",
+        modalityTag = "Cable Anti-Rotation Obliques",
+        targetMuscle = "Obliques & Rotational Core",
+        primaryMuscle = "Obliques & Deep Core",
+        secondaryMuscle = "Hips & Posture",
+        totalSets = sets,
+        targetRepsCount = reps,
+        repPrescription = "$reps reps",
+        defaultLoadKg = loadKg,
+        executionCue = "Stand perpendicular to cable pulley, press handle straight out from sternum, and resist twist for 2s."
+    )
+
+    private fun exWalkingLunges(id: String, order: Int, sets: Int, reps: Int, isSupported: Boolean, loadKg: Float = 12f) = CombatExerciseSpec(
+        id = id,
+        orderIndex = order,
+        name = if (isSupported) "Supported Dumbbell Split Squat" else "Dumbbell Walking Lunges",
+        modalityTag = if (isSupported) "Rack-Balanced Dumbbell" else "Dumbbells • Unilateral Stride",
+        targetMuscle = "Quads, Glutes & Balance",
+        primaryMuscle = "Legs & Glutes",
+        secondaryMuscle = "Core & Hip Stabilizers",
+        totalSets = sets,
+        targetRepsCount = reps,
+        repPrescription = "$reps reps",
+        defaultLoadKg = loadKg,
+        executionCue = "Step smoothly with upright torso, lower back knee under control, and drive through front heel."
+    )
+
+    private fun exWideGripSeatedRow(id: String, order: Int, sets: Int, reps: Int, loadKg: Float = 44f) = CombatExerciseSpec(
+        id = id,
+        orderIndex = order,
+        name = "Wide-Grip Seated Cable Row",
+        modalityTag = "Wide Lat Bar • Upper Back",
+        targetMuscle = "Upper Back & Rear Delts",
+        primaryMuscle = "Upper Back & Rear Delts",
+        secondaryMuscle = "Mid-Back & Biceps",
+        totalSets = sets,
+        targetRepsCount = reps,
+        repPrescription = "$reps reps",
+        defaultLoadKg = loadKg,
+        executionCue = "Pull wide bar toward upper ribs with elbows flared 45° and squeeze shoulder blades 1s."
+    )
+
+    private fun buildMaleThreeDayFullBodySplit(
+        isJointSafe: Boolean,
+        startingFrame: StartingFrameCategory,
+        archetype: GoalTrainingArchetype,
+        focusTag: String
+    ): List<CombatDaySpec> {
+        val isHeavyFrame = startingFrame == StartingFrameCategory.HEAVY_OBESE
+        val isSlimFrame = startingFrame == StartingFrameCategory.SLIM_UNDERWEIGHT
+        val useGuided = isJointSafe || isHeavyFrame
+
+        val primarySets = when {
+            isHeavyFrame -> 3
+            archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> 4
+            archetype == GoalTrainingArchetype.PROPORTION_SCULPT -> 4
+            else -> 3
+        }
+        val compoundReps = when (archetype) {
+            GoalTrainingArchetype.FAT_LOSS_SLIM -> if (isSlimFrame) 12 else 15
+            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> if (isHeavyFrame) 14 else 12
+            GoalTrainingArchetype.PROPORTION_SCULPT -> if (isHeavyFrame) 13 else 10
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 12 else 8
+        }
+        val accessoryReps = when (archetype) {
+            GoalTrainingArchetype.FAT_LOSS_SLIM -> 15
+            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> 15
+            GoalTrainingArchetype.PROPORTION_SCULPT -> if (isHeavyFrame) 15 else 12
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 14 else 10
+        }
+
+        // 1. DAY_A — "Full Body A (Push & Quad Focus)"
+        // Slots: Horizontal Press • Quad Dominant • Vertical Pull • Lateral Shoulder • Core Stability
+        val dayAExercises = listOf(
+            exMidChestPress("da_m3_hpress", 1, primarySets, compoundReps, useMachine = useGuided),
+            if (useGuided) {
+                exSledLegPress("da_m3_quad", 2, primarySets, compoundReps, gluteBiased = false, loadKg = 100f)
+            } else {
+                exGobletSquat("da_m3_quad", 2, primarySets, compoundReps, loadKg = 24f)
+            },
+            exLatPulldown("da_m3_vpull", 3, primarySets, compoundReps, neutralGrip = false, loadKg = 48f),
+            exCableLateralRaise("da_m3_lat", 4, 3, accessoryReps, loadKg = 8f),
+            exKneelingCableCrunch("da_m3_core", 5, 3, 15, loadKg = 24f)
+        )
+
+        // 2. DAY_B — "Full Body B (Pull & Hinge Focus)"
+        // Slots: Horizontal Pull • Hip Hinge • Incline or Overhead Press • Arm Isolation • Rotational / Oblique Core
+        val dayBExercises = listOf(
+            exSeatedCableRow("db_m3_hpull", 1, primarySets, compoundReps, loadKg = 46f),
+            if (useGuided) {
+                exSeatedLegCurl("db_m3_hinge", 2, primarySets, compoundReps, loadKg = 38f)
+            } else {
+                exRomanianDeadlift("db_m3_hinge", 2, primarySets, compoundReps, loadKg = 24f)
+            },
+            exInclinePress("db_m3_press", 3, primarySets, compoundReps, useMachine = useGuided),
+            if (archetype == GoalTrainingArchetype.FAT_LOSS_SLIM) {
+                exTricepRopePushdown("db_m3_arm", 4, 3, accessoryReps, loadKg = 20f)
+            } else {
+                exInclineDbCurl("db_m3_arm", 4, 3, accessoryReps, loadKg = 11f)
+            },
+            exStandingPallofPress("db_m3_oblique", 5, 3, 12, loadKg = 12f)
+        )
+
+        // 3. DAY_C — "Full Body C (Strength & Conditioning)"
+        // Slots: Unilateral Leg • Vertical Press • Upper Back Pull • Chest/Arm Finisher • Lower Abs / Core
+        val dayCExercises = listOf(
+            exWalkingLunges("dc_m3_unileg", 1, primarySets, compoundReps, isSupported = useGuided, loadKg = 14f),
+            exShoulderPress("dc_m3_vpress", 2, primarySets, compoundReps, useMachine = useGuided, loadKg = 18f),
+            exFacePulls("dc_m3_uppull", 3, 3, 15, loadKg = 18f),
+            if (useGuided || archetype == GoalTrainingArchetype.FAT_LOSS_SLIM) {
+                exAssistedOrBenchDips("dc_m3_finisher", 4, 3, accessoryReps, isJointSafe = true)
+            } else {
+                exPecDeckFly("dc_m3_finisher", 4, 3, accessoryReps)
+            },
+            exCaptainsChairKneeRaise("dc_m3_lowabs", 5, 3, 15)
+        )
+
+        return listOf(
+            CombatDaySpec(
+                dayIndex = 0,
+                id = "DAY_A",
+                code = "Day 1",
+                title = "Full Body A (Push & Quad Focus)",
+                subtitle = "Chest • Quads • Back • Shoulders • Core",
+                focusTag = focusTag,
+                exercises = dayAExercises
+            ),
+            CombatDaySpec(
+                dayIndex = 1,
+                id = "DAY_B",
+                code = "Day 2",
+                title = "Full Body B (Pull & Hinge Focus)",
+                subtitle = "Back • Hamstrings • Chest • Arms • Core",
+                focusTag = focusTag,
+                exercises = dayBExercises
+            ),
+            CombatDaySpec(
+                dayIndex = 2,
+                id = "DAY_C",
+                code = "Day 3",
+                title = "Full Body C (Strength & Conditioning)",
+                subtitle = "Legs • Chest • Back • Arms • Core",
+                focusTag = focusTag,
+                exercises = dayCExercises
+            )
+        )
+    }
 
     // =========================================================================
     // MALE PHYSIOLOGICAL SPLITS (TAILORED BY GOAL ARCHETYPE & STARTING FRAME)
@@ -1417,165 +1621,218 @@ object CombatSplitCatalog {
     ): List<CombatDaySpec> {
         val isHeavyFrame = startingFrame == StartingFrameCategory.HEAVY_OBESE
         val isSlimFrame = startingFrame == StartingFrameCategory.SLIM_UNDERWEIGHT
-        val useGuidedPresses = isJointSafe || isHeavyFrame
+        val useGuidedPresses = isHeavyFrame
 
-        val primarySets = when (archetype) {
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> 4
-            GoalTrainingArchetype.PROPORTION_SCULPT -> 4
+        val primarySets = when {
+            isHeavyFrame -> 3 // Phase-1 Fat-Loss & Joint Recovery Priority for Heavy/Obese frames
+            archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> 4
+            archetype == GoalTrainingArchetype.PROPORTION_SCULPT -> 4
             else -> 3
         }
         val compoundReps = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> if (isSlimFrame) 12 else 15
-            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> 12
-            GoalTrainingArchetype.PROPORTION_SCULPT -> 10
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 10 else 8
+            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> if (isHeavyFrame) 14 else 12
+            GoalTrainingArchetype.PROPORTION_SCULPT -> if (isHeavyFrame) 13 else 10
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 12 else 8
         }
         val accessoryReps = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> 15
             GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> 15
-            GoalTrainingArchetype.PROPORTION_SCULPT -> 12
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> 10
+            GoalTrainingArchetype.PROPORTION_SCULPT -> if (isHeavyFrame) 15 else 12
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 14 else 10
         }
 
-        val focusTag = when (archetype) {
-            GoalTrainingArchetype.FAT_LOSS_SLIM ->
-                if (isHeavyFrame) "Joint-Safe Metabolic Gym Stations" else "High-Output Calorie & Muscle Retention"
-            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> "Lean Athletic Tension & Six-Pack Core"
-            GoalTrainingArchetype.PROPORTION_SCULPT -> "Upper-Chest, Wide-Lat & Side-Delt V-Taper"
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD ->
-                if (isSlimFrame) "Hardgainer Compound Mass & Size" else "Heavy Progressive Strength & Thickness"
+        val focusTag = when {
+            isHeavyFrame && archetype == GoalTrainingArchetype.FAT_LOSS_SLIM ->
+                "Phase-1 Joint-Safe Fat Burn & Compound Calorie Torch"
+            isHeavyFrame ->
+                "Phase-1 Fat Reduction + Guided Muscle Retention"
+            archetype == GoalTrainingArchetype.FAT_LOSS_SLIM ->
+                "High-Output Multi-Joint Calorie Burn & Flat Waist"
+            archetype == GoalTrainingArchetype.ATHLETIC_SLEEK_TONE ->
+                "Lean Athletic Tension & Six-Pack Core"
+            archetype == GoalTrainingArchetype.PROPORTION_SCULPT ->
+                "Upper-Chest, Wide-Lat & Side-Delt V-Taper"
+            isSlimFrame ->
+                "Hardgainer Compound Mass & Size"
+            else ->
+                "Heavy Progressive Strength & Thickness"
         }
 
-        // Day 1: Chest & Triceps (1. Mid-Chest Compound -> 2. Upper-Chest Angle -> 3. Inner Sculpt -> 4. Tricep -> 5. Finisher)
+        // Day 1: Chest / Push — Fat-Loss & Obese Phase-1 drop Pec Deck filler for compound Assisted Dips + Core Burn!
         val day1Exercises = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> listOf(
-                exMidChestPress("d1_m_fl_chest", 1, 3, compoundReps, useMachine = true),
-                exInclinePress("d1_m_fl_inc", 2, 3, compoundReps, useMachine = useGuidedPresses),
-                exPecDeckFly("d1_m_fl_fly", 3, 3, 15),
+                exMidChestPress("d1_m_fl_chest", 1, 3, compoundReps, useMachine = isHeavyFrame),
+                exInclinePress("d1_m_fl_inc", 2, 3, compoundReps, useMachine = isHeavyFrame),
+                exAssistedOrBenchDips("d1_m_fl_dips", 3, 3, 15, isJointSafe = true),
                 exTricepRopePushdown("d1_m_fl_pushdown", 4, 3, 15, 20f),
                 exCaptainsChairKneeRaise("d1_m_fl_knee_raise", 5, 3, 15)
             )
             GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> listOf(
-                exInclinePress("d1_m_ath_inc", 1, 3, 12, useMachine = useGuidedPresses),
-                exPecDeckFly("d1_m_ath_fly", 2, 3, 15),
-                exTricepRopePushdown("d1_m_ath_pushdown", 3, 3, 15, 20f),
-                exAssistedOrBenchDips("d1_m_ath_dips", 4, 3, 12, isJointSafe = useGuidedPresses),
+                exInclinePress("d1_m_ath_inc", 1, 3, compoundReps, useMachine = useGuidedPresses),
+                exAssistedOrBenchDips("d1_m_ath_dips", 2, 3, compoundReps, isJointSafe = useGuidedPresses),
+                if (isHeavyFrame) exMidChestPress("d1_m_ath_chest", 3, 3, 14, useMachine = true)
+                else exPecDeckFly("d1_m_ath_fly", 3, 3, 15),
+                exTricepRopePushdown("d1_m_ath_pushdown", 4, 3, 15, 20f),
                 exKneelingCableCrunch("d1_m_ath_crunch", 5, 3, 15, 25f)
             )
             GoalTrainingArchetype.PROPORTION_SCULPT -> listOf(
-                exInclinePress("d1_m_vt_inc", 1, 4, 10, useMachine = isHeavyFrame),
-                exMidChestPress("d1_m_vt_flat", 2, 3, 10, useMachine = useGuidedPresses),
-                exPecDeckFly("d1_m_vt_fly", 3, 3, 12),
-                exTricepRopePushdown("d1_m_vt_pushdown", 4, 3, 12, 22f),
+                exInclinePress("d1_m_vt_inc", 1, primarySets, compoundReps, useMachine = isHeavyFrame),
+                exMidChestPress("d1_m_vt_flat", 2, 3, compoundReps, useMachine = useGuidedPresses),
+                if (isHeavyFrame) exAssistedOrBenchDips("d1_m_vt_dips", 3, 3, 13, isJointSafe = true)
+                else exPecDeckFly("d1_m_vt_fly", 3, 3, 12),
+                exTricepRopePushdown("d1_m_vt_pushdown", 4, 3, accessoryReps, 22f),
                 if (isSlimFrame) exOverheadCableTricep("d1_m_vt_ohtri", 5, 3, 12, 18f)
                 else exCaptainsChairKneeRaise("d1_m_vt_knee", 5, 3, 15)
             )
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> listOf(
-                exMidChestPress("d1_m_mass_flat", 1, 4, compoundReps, useMachine = isHeavyFrame),
-                exInclinePress("d1_m_mass_inc", 2, 4, compoundReps, useMachine = isHeavyFrame),
-                exPecDeckFly("d1_m_mass_fly", 3, 3, 10),
-                exOverheadCableTricep("d1_m_mass_ohtri", 4, 3, 10, 22f),
-                if (isHeavyFrame) exCablePallofHold("d1_m_mass_pallof", 5, 3, 40, 12f)
-                else exTricepRopePushdown("d1_m_mass_pushdown", 5, 3, 10, 24f)
-            )
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) {
+                // Obese Phase-1 Override: Guided 3x12 compounds + waist core burn (no pure bulk bro-split!)
+                listOf(
+                    exMidChestPress("d1_m_ob_mass_flat", 1, 3, 12, useMachine = true),
+                    exInclinePress("d1_m_ob_mass_inc", 2, 3, 12, useMachine = true),
+                    exAssistedOrBenchDips("d1_m_ob_mass_dips", 3, 3, 12, isJointSafe = true),
+                    exTricepRopePushdown("d1_m_ob_mass_pushdown", 4, 3, 14, 22f),
+                    exCablePallofHold("d1_m_ob_mass_pallof", 5, 3, 45, 12f)
+                )
+            } else {
+                listOf(
+                    exMidChestPress("d1_m_mass_flat", 1, 4, compoundReps, useMachine = false),
+                    exInclinePress("d1_m_mass_inc", 2, 4, compoundReps, useMachine = false),
+                    exPecDeckFly("d1_m_mass_fly", 3, 3, 10),
+                    exOverheadCableTricep("d1_m_mass_ohtri", 4, 3, 10, 22f),
+                    exTricepRopePushdown("d1_m_mass_pushdown", 5, 3, 10, 24f)
+                )
+            }
         }
 
-        // Day 2: Back & Biceps (adapted by Goal & Frame)
+        // Day 2: Back / Pull — Fat-Loss & Obese Phase-1 use 3 big back pulls + posture + weighted abs (ZERO standing bicep-curl filler!)
         val day2Exercises = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> listOf(
                 exLatPulldown("d2_m_fl_pull", 1, 3, compoundReps, neutralGrip = false, loadKg = 48f),
                 exChestSupportedRow("d2_m_fl_csrow", 2, 3, compoundReps, 42f),
-                exFacePulls("d2_m_fl_face", 3, 3, 15, 16f),
-                exHammerCurl("d2_m_fl_hammer", 4, 3, 15, 12f),
+                exSeatedCableRow("d2_m_fl_row", 3, 3, compoundReps, 44f),
+                exFacePulls("d2_m_fl_face", 4, 3, 15, 16f),
                 exKneelingCableCrunch("d2_m_fl_crunch", 5, 3, 15, 25f)
             )
             GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> listOf(
-                exLatPulldown("d2_m_ath_pull", 1, 3, 12, neutralGrip = true, loadKg = 48f),
-                exSeatedCableRow("d2_m_ath_row", 2, 3, 12, 46f),
+                exLatPulldown("d2_m_ath_pull", 1, 3, compoundReps, neutralGrip = true, loadKg = 48f),
+                exSeatedCableRow("d2_m_ath_row", 2, 3, compoundReps, 46f),
                 exFacePulls("d2_m_ath_face", 3, 3, 15, 18f),
-                exInclineDbCurl("d2_m_ath_inccurl", 4, 3, 12, 10f),
+                if (isHeavyFrame) exChestSupportedRow("d2_m_ath_csrow", 4, 3, 14, 42f)
+                else exInclineDbCurl("d2_m_ath_inccurl", 4, 3, 12, 10f),
                 exCaptainsChairKneeRaise("d2_m_ath_knee", 5, 3, 15)
             )
             GoalTrainingArchetype.PROPORTION_SCULPT -> listOf(
-                exLatPulldown("d2_m_vt_pull", 1, 4, 10, neutralGrip = false, loadKg = 52f),
-                exChestSupportedRow("d2_m_vt_csrow", 2, 3, 10, 48f),
-                exSeatedCableRow("d2_m_vt_row", 3, 3, 12, 50f),
-                exInclineDbCurl("d2_m_vt_inccurl", 4, 3, 12, 12f),
-                exPreacherOrCableCurl("d2_m_vt_curl", 5, 3, 12, usePreacher = false, loadKg = 22f)
+                exLatPulldown("d2_m_vt_pull", 1, primarySets, compoundReps, neutralGrip = false, loadKg = 52f),
+                exChestSupportedRow("d2_m_vt_csrow", 2, 3, compoundReps, 48f),
+                exSeatedCableRow("d2_m_vt_row", 3, 3, accessoryReps, 50f),
+                exFacePulls("d2_m_vt_face", 4, 3, 15, 18f),
+                if (isHeavyFrame) exKneelingCableCrunch("d2_m_vt_crunch", 5, 3, 15, 25f)
+                else exInclineDbCurl("d2_m_vt_inccurl", 5, 3, 12, 12f)
             )
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> listOf(
-                exChestSupportedRow("d2_m_mass_csrow", 1, 4, compoundReps, 52f),
-                exLatPulldown("d2_m_mass_pull", 2, 4, compoundReps, neutralGrip = true, loadKg = 55f),
-                exSeatedCableRow("d2_m_mass_row", 3, 3, 10, 52f),
-                exHammerCurl("d2_m_mass_hammer", 4, 3, 10, 14f),
-                exPreacherOrCableCurl("d2_m_mass_preacher", 5, 3, 10, usePreacher = true, loadKg = 24f)
-            )
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) {
+                listOf(
+                    exChestSupportedRow("d2_m_ob_mass_csrow", 1, 3, 12, 50f),
+                    exLatPulldown("d2_m_ob_mass_pull", 2, 3, 12, neutralGrip = true, loadKg = 52f),
+                    exSeatedCableRow("d2_m_ob_mass_row", 3, 3, 12, 48f),
+                    exFacePulls("d2_m_ob_mass_face", 4, 3, 15, 18f),
+                    exKneelingCableCrunch("d2_m_ob_mass_crunch", 5, 3, 15, 25f)
+                )
+            } else {
+                listOf(
+                    exChestSupportedRow("d2_m_mass_csrow", 1, 4, compoundReps, 52f),
+                    exLatPulldown("d2_m_mass_pull", 2, 4, compoundReps, neutralGrip = true, loadKg = 55f),
+                    exSeatedCableRow("d2_m_mass_row", 3, 3, 10, 52f),
+                    exHammerCurl("d2_m_mass_hammer", 4, 3, 10, 14f),
+                    exPreacherOrCableCurl("d2_m_mass_preacher", 5, 3, 10, usePreacher = true, loadKg = 24f)
+                )
+            }
         }
 
-        // Day 3: Legs & Core (adapted by Goal & Frame — never pairs Sled Leg Press + Goblet Squat)
+        // Day 3: Legs & Core — Fat-Loss & Obese Phase-1 pair Sled Leg Press + Hip Thrust + Leg Curl + Calves + Core!
         val day3Exercises = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> listOf(
                 exSledLegPress("d3_m_fl_press", 1, 3, compoundReps, gluteBiased = false, loadKg = 100f),
-                exSeatedLegCurl("d3_m_fl_curl", 2, 3, 15, 40f),
-                exLegExtension("d3_m_fl_ext", 3, 3, 15, 38f),
+                exHipThrust("d3_m_fl_thrust", 2, 3, 15, 60f),
+                exSeatedLegCurl("d3_m_fl_curl", 3, 3, 15, 40f),
                 exCalfRaise("d3_m_fl_calf", 4, 3, 15, 50f),
                 exCablePallofHold("d3_m_fl_pallof", 5, 3, 45, 12f)
             )
             GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> listOf(
-                if (isHeavyFrame) exSledLegPress("d3_m_ath_press", 1, 3, 12, loadKg = 105f)
+                if (isHeavyFrame) exSledLegPress("d3_m_ath_press", 1, 3, 14, loadKg = 105f)
                 else exGobletSquat("d3_m_ath_goblet", 1, 3, 12, 24f),
-                exRomanianDeadlift("d3_m_ath_rdl", 2, 3, 12, 24f),
+                exRomanianDeadlift("d3_m_ath_rdl", 2, 3, compoundReps, 24f),
                 exSplitSquat("d3_m_ath_split", 3, 3, 12, isSupported = useGuidedPresses, loadKg = 14f),
                 exCalfRaise("d3_m_ath_calf", 4, 3, 15, 50f),
                 exCaptainsChairKneeRaise("d3_m_ath_knee", 5, 3, 15)
             )
             GoalTrainingArchetype.PROPORTION_SCULPT -> listOf(
-                exSledLegPress("d3_m_vt_press", 1, 4, 12, gluteBiased = false, loadKg = 110f),
-                if (useGuidedPresses) exSeatedLegCurl("d3_m_vt_curl", 2, 3, 12, 42f)
+                exSledLegPress("d3_m_vt_press", 1, primarySets, compoundReps, gluteBiased = false, loadKg = 110f),
+                if (useGuidedPresses) exSeatedLegCurl("d3_m_vt_curl", 2, 3, accessoryReps, 42f)
                 else exRomanianDeadlift("d3_m_vt_rdl", 2, 3, 10, 26f),
-                exLegExtension("d3_m_vt_ext", 3, 3, 12, 42f),
+                exLegExtension("d3_m_vt_ext", 3, 3, accessoryReps, 42f),
                 exCalfRaise("d3_m_vt_calf", 4, 3, 15, 55f),
                 exKneelingCableCrunch("d3_m_vt_crunch", 5, 3, 15, 26f)
             )
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> listOf(
-                exSledLegPress("d3_m_mass_press", 1, 4, compoundReps, gluteBiased = false, loadKg = 125f),
-                exRomanianDeadlift("d3_m_mass_rdl", 2, 4, 10, 28f),
-                exSeatedLegCurl("d3_m_mass_curl", 3, 3, 10, 45f),
-                exLegExtension("d3_m_mass_ext", 4, 3, 12, 45f),
-                exCalfRaise("d3_m_mass_calf", 5, 4, 15, 60f)
-            )
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) {
+                listOf(
+                    exSledLegPress("d3_m_ob_mass_press", 1, 3, 12, gluteBiased = false, loadKg = 115f),
+                    exHipThrust("d3_m_ob_mass_thrust", 2, 3, 12, 65f),
+                    exSeatedLegCurl("d3_m_ob_mass_curl", 3, 3, 14, 42f),
+                    exCalfRaise("d3_m_ob_mass_calf", 4, 3, 15, 55f),
+                    exCaptainsChairKneeRaise("d3_m_ob_mass_knee", 5, 3, 15)
+                )
+            } else {
+                listOf(
+                    exSledLegPress("d3_m_mass_press", 1, 4, compoundReps, gluteBiased = false, loadKg = 125f),
+                    exRomanianDeadlift("d3_m_mass_rdl", 2, 4, 10, 28f),
+                    exSeatedLegCurl("d3_m_mass_curl", 3, 3, 10, 45f),
+                    exLegExtension("d3_m_mass_ext", 4, 3, 12, 45f),
+                    exCalfRaise("d3_m_mass_calf", 5, 4, 15, 60f)
+                )
+            }
         }
 
-        // Day 4: Shoulders, Upper Taper & Arms / Core (Zero duplicate back-to-back ab fillers)
+        // Day 4: Shoulders, Upper Taper & Metabolic Core
         val day4Exercises = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> listOf(
-                exShoulderPress("d4_m_fl_shpress", 1, 3, compoundReps, useMachine = true, loadKg = 24f),
+                exShoulderPress("d4_m_fl_shpress", 1, 3, compoundReps, useMachine = isHeavyFrame, loadKg = 16f),
                 exCableLateralRaise("d4_m_fl_lat", 2, 3, 15, 8f),
                 exSeatedCableRow("d4_m_fl_row", 3, 3, 15, 44f),
                 exOverheadCableTricep("d4_m_fl_ohtri", 4, 3, 15, 18f),
-                exKneelingCableCrunch("d4_m_fl_crunch", 5, 3, 15, 25f)
+                exCablePallofHold("d4_m_fl_pallof", 5, 3, 45, 0f)
             )
             GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> listOf(
-                exShoulderPress("d4_m_ath_shpress", 1, 3, 12, useMachine = useGuidedPresses, loadKg = 18f),
+                exShoulderPress("d4_m_ath_shpress", 1, 3, compoundReps, useMachine = useGuidedPresses, loadKg = 18f),
                 exCableLateralRaise("d4_m_ath_lat", 2, 3, 15, 9f),
                 exFacePulls("d4_m_ath_face", 3, 3, 15, 18f),
-                exOverheadCableTricep("d4_m_ath_ohtri", 4, 3, 12, 18f),
-                exCablePallofHold("d4_m_ath_pallof", 5, 3, 45, 12f)
+                exOverheadCableTricep("d4_m_ath_ohtri", 4, 3, accessoryReps, 18f),
+                exCablePallofHold("d4_m_ath_pallof", 5, 3, 45, 0f)
             )
             GoalTrainingArchetype.PROPORTION_SCULPT -> listOf(
-                exShoulderPress("d4_m_vt_shpress", 1, primarySets, 10, useMachine = useGuidedPresses, loadKg = 20f),
-                exCableLateralRaise("d4_m_vt_lat", 2, 4, 15, 10f),
-                exInclinePress("d4_m_vt_inc", 3, 3, accessoryReps, useMachine = true),
+                exShoulderPress("d4_m_vt_shpress", 1, primarySets, compoundReps, useMachine = useGuidedPresses, loadKg = 20f),
+                exCableLateralRaise("d4_m_vt_lat", 2, primarySets, 15, 10f),
+                exInclinePress("d4_m_vt_inc", 3, 3, accessoryReps, useMachine = isHeavyFrame),
                 exFacePulls("d4_m_vt_face", 4, 3, 15, 18f),
                 exKneelingCableCrunch("d4_m_vt_crunch", 5, 3, 15, 26f)
             )
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> listOf(
-                exShoulderPress("d4_m_mass_shpress", 1, 4, compoundReps, useMachine = useGuidedPresses, loadKg = 22f),
-                exCableLateralRaise("d4_m_mass_lat", 2, 4, 12, 10f),
-                exFacePulls("d4_m_mass_face", 3, 3, 12, 20f),
-                exInclineDbCurl("d4_m_mass_curl", 4, 3, 10, 12f),
-                exAssistedOrBenchDips("d4_m_mass_dips", 5, 3, 10, isJointSafe = useGuidedPresses)
-            )
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) {
+                listOf(
+                    exShoulderPress("d4_m_ob_mass_shpress", 1, 3, 12, useMachine = true, loadKg = 22f),
+                    exCableLateralRaise("d4_m_ob_mass_lat", 2, 3, 15, 9f),
+                    exSeatedCableRow("d4_m_ob_mass_row", 3, 3, 14, 46f),
+                    exAssistedOrBenchDips("d4_m_ob_mass_dips", 4, 3, 12, isJointSafe = true),
+                    exKneelingCableCrunch("d4_m_ob_mass_crunch", 5, 3, 15, 25f)
+                )
+            } else {
+                listOf(
+                    exShoulderPress("d4_m_mass_shpress", 1, 4, compoundReps, useMachine = useGuidedPresses, loadKg = 22f),
+                    exCableLateralRaise("d4_m_mass_lat", 2, 4, 12, 10f),
+                    exFacePulls("d4_m_mass_face", 3, 3, 12, 20f),
+                    exInclineDbCurl("d4_m_mass_curl", 4, 3, 10, 12f),
+                    exAssistedOrBenchDips("d4_m_mass_dips", 5, 3, 10, isJointSafe = useGuidedPresses)
+                )
+            }
         }
 
         return listOf(
@@ -1583,15 +1840,20 @@ object CombatSplitCatalog {
                 dayIndex = 0,
                 id = "DAY_1_UPPER_ALPHA",
                 code = "Day 1",
-                title = when (archetype) {
-                    GoalTrainingArchetype.FAT_LOSS_SLIM -> "Chest, Triceps & Flat Stomach"
-                    GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Heavy Chest & Thick Triceps"
+                title = when {
+                    archetype == GoalTrainingArchetype.FAT_LOSS_SLIM -> "Fat-Burn Chest, Push & Stomach"
+                    isHeavyFrame -> "Phase-1 Fat-Burn Chest & Core"
+                    archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Heavy Chest & Thick Triceps"
+                    archetype == GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> "Athletic Chest, Dips & Abs"
                     else -> "Chest & Triceps"
                 },
-                subtitle = when (archetype) {
-                    GoalTrainingArchetype.FAT_LOSS_SLIM -> "Metabolic Pressing & Supported Waist Tightening"
-                    GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Progressive Upper-Body Mass & Arm Lockout"
-                    else -> "Upper Chest, Mid Chest & Tricep Lockout"
+                subtitle = when {
+                    archetype == GoalTrainingArchetype.FAT_LOSS_SLIM || isHeavyFrame ->
+                        "Joint-Safe Compound Pressing & Waist Fat Torch"
+                    archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD ->
+                        "Progressive Upper-Body Mass & Arm Lockout"
+                    else ->
+                        "Upper Chest, Mid Chest & Tricep Lockout"
                 },
                 focusTag = focusTag,
                 exercises = day1Exercises
@@ -1600,12 +1862,17 @@ object CombatSplitCatalog {
                 dayIndex = 1,
                 id = "DAY_2_LOWER_ALPHA",
                 code = "Day 2",
-                title = when (archetype) {
-                    GoalTrainingArchetype.FAT_LOSS_SLIM -> "Back, Posture & Core Burn"
-                    GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Thick Back & Heavy Biceps"
+                title = when {
+                    archetype == GoalTrainingArchetype.FAT_LOSS_SLIM -> "Back, Posture & Belly-Fat Burn"
+                    isHeavyFrame -> "Phase-1 Back & Waist Burn"
+                    archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Thick Back & Heavy Biceps"
                     else -> "Back & Biceps"
                 },
-                subtitle = "Wide Lats, Supported Mid-Back & Arm Strength",
+                subtitle = if (archetype == GoalTrainingArchetype.FAT_LOSS_SLIM || isHeavyFrame) {
+                    "High-Calorie Back Compounds, Posture & Core"
+                } else {
+                    "Wide Lats, Supported Mid-Back & Arm Strength"
+                },
                 focusTag = focusTag,
                 exercises = day2Exercises
             ),
@@ -1613,7 +1880,12 @@ object CombatSplitCatalog {
                 dayIndex = 2,
                 id = "DAY_3_UPPER_BETA",
                 code = "Day 3",
-                title = if (archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD) "Heavy Legs & Posterior Chain" else "Legs & Stomach",
+                title = when {
+                    archetype == GoalTrainingArchetype.FAT_LOSS_SLIM -> "Joint-Safe Legs, Glutes & Waist"
+                    isHeavyFrame -> "Phase-1 Joint-Safe Legs & Core"
+                    archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Heavy Legs & Posterior Chain"
+                    else -> "Legs & Stomach"
+                },
                 subtitle = "Quads, Hamstrings, Calves & Tight Waistline",
                 focusTag = focusTag,
                 exercises = day3Exercises
@@ -1622,9 +1894,10 @@ object CombatSplitCatalog {
                 dayIndex = 3,
                 id = "DAY_4_LOWER_BETA",
                 code = "Day 4",
-                title = when (archetype) {
-                    GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Shoulders, Rear Delts & Arms"
-                    GoalTrainingArchetype.FAT_LOSS_SLIM -> "Shoulders, Back & Six-Pack Core"
+                title = when {
+                    archetype == GoalTrainingArchetype.FAT_LOSS_SLIM -> "Shoulders, Calorie Pull & Core"
+                    isHeavyFrame -> "Shoulders, Metabolic Pull & Abs"
+                    archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> "Shoulders, Rear Delts & Arms"
                     else -> "Shoulders, Upper Chest & Core"
                 },
                 subtitle = "Capped Delts, Upright Posture & Weighted Abs",
@@ -1647,32 +1920,11 @@ object CombatSplitCatalog {
         val d4 = fourDay[3]
 
         return when (frequency) {
-            WeeklyFrequency.THREE_DAYS -> listOf(
-                d1.copy(
-                    dayIndex = 0,
-                    code = "Day 1",
-                    title = "Chest, Shoulders & Triceps",
-                    subtitle = "Upper Push Synergy (Chest + Side Delts + Triceps)",
-                    exercises = listOf(
-                        d1.exercises[0].copy(orderIndex = 1),
-                        d1.exercises[1].copy(orderIndex = 2),
-                        d4.exercises[0].copy(orderIndex = 3),
-                        d4.exercises[1].copy(orderIndex = 4),
-                        exTricepRopePushdown("d1_3d_pushdown", 5, 3, 12, 20f)
-                    )
-                ),
-                d2.copy(
-                    dayIndex = 1,
-                    code = "Day 2",
-                    title = "Back, Rear Delts & Biceps",
-                    subtitle = "Upper Pull V-Taper Synergy"
-                ),
-                d3.copy(
-                    dayIndex = 2,
-                    code = "Day 3",
-                    title = "Legs, Calves & Stomach",
-                    subtitle = "Lower-Body Strength & Core"
-                )
+            WeeklyFrequency.THREE_DAYS -> buildMaleThreeDayFullBodySplit(
+                isJointSafe = isJointSafe,
+                startingFrame = startingFrame,
+                archetype = archetype,
+                focusTag = d1.focusTag
             )
             WeeklyFrequency.FOUR_DAYS -> fourDay
             WeeklyFrequency.FIVE_DAYS -> {
@@ -1769,21 +2021,21 @@ object CombatSplitCatalog {
                 exCablePallofHold("d1_f_ath_pallof", 5, 3, 40, 10f)
             )
             GoalTrainingArchetype.PROPORTION_SCULPT -> listOf(
-                exHipThrust("d1_f_pr_thrust", 1, 4, 12, 55f),
-                if (isHeavyFrame) exSledLegPress("d1_f_pr_press", 2, 3, 12, gluteBiased = true, loadKg = 80f)
+                exHipThrust("d1_f_pr_thrust", 1, if (isHeavyFrame) 3 else 4, if (isHeavyFrame) 14 else 12, 55f),
+                if (isHeavyFrame) exSledLegPress("d1_f_pr_press", 2, 3, 14, gluteBiased = true, loadKg = 80f)
                 else exRomanianDeadlift("d1_f_pr_rdl", 2, 3, 12, 20f),
-                exHipAbductor("d1_f_pr_abd", 3, 4, 15, 42f),
+                exHipAbductor("d1_f_pr_abd", 3, if (isHeavyFrame) 3 else 4, 15, 42f),
                 exCableKickback("d1_f_pr_kick", 4, 3, 15, 14f),
                 if (isSlimFrame) exSeatedLegCurl("d1_f_pr_curl", 5, 3, 12, 32f)
                 else exCablePallofHold("d1_f_pr_pallof", 5, 3, 45, 10f)
             )
             GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> listOf(
-                exHipThrust("d1_f_cv_thrust", 1, 4, 10, 60f),
-                if (isHeavyFrame) exSledLegPress("d1_f_cv_press", 2, 4, 12, gluteBiased = true, loadKg = 90f)
+                exHipThrust("d1_f_cv_thrust", 1, if (isHeavyFrame) 3 else 4, if (isHeavyFrame) 12 else 10, 60f),
+                if (isHeavyFrame) exSledLegPress("d1_f_cv_press", 2, 3, 14, gluteBiased = true, loadKg = 90f)
                 else exRomanianDeadlift("d1_f_cv_rdl", 2, 4, 10, 22f),
-                exHipAbductor("d1_f_cv_abd", 3, 4, 12, 45f),
-                exSeatedLegCurl("d1_f_cv_curl", 4, 3, 10, 35f),
-                if (isHeavyFrame) exCablePallofHold("d1_f_cv_pallof", 5, 3, 40, 10f)
+                exHipAbductor("d1_f_cv_abd", 3, if (isHeavyFrame) 3 else 4, if (isHeavyFrame) 15 else 12, 45f),
+                exSeatedLegCurl("d1_f_cv_curl", 4, 3, if (isHeavyFrame) 14 else 10, 35f),
+                if (isHeavyFrame) exCablePallofHold("d1_f_cv_pallof", 5, 3, 45, 10f)
                 else exCableKickback("d1_f_cv_kick", 5, 3, 12, 15f)
             )
         }
@@ -2047,26 +2299,41 @@ object CombatSplitCatalog {
         archetype: GoalTrainingArchetype
     ): CombatDaySpec {
         val lower = day.title.lowercase()
+        val isHeavyFrame = startingFrame == StartingFrameCategory.HEAVY_OBESE
+        val isFatLossPhase = archetype == GoalTrainingArchetype.FAT_LOSS_SLIM || isHeavyFrame
         val reps = when (archetype) {
             GoalTrainingArchetype.FAT_LOSS_SLIM -> 15
-            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> 12
-            GoalTrainingArchetype.PROPORTION_SCULPT -> 12
-            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> 10
+            GoalTrainingArchetype.ATHLETIC_SLEEK_TONE -> if (isHeavyFrame) 14 else 12
+            GoalTrainingArchetype.PROPORTION_SCULPT -> if (isHeavyFrame) 13 else 12
+            GoalTrainingArchetype.CURVY_OR_MASS_BUILD -> if (isHeavyFrame) 12 else 10
         }
-        val primarySets = if (archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD ||
-            archetype == GoalTrainingArchetype.PROPORTION_SCULPT
-        ) 4 else 3
-        val useGuided = isJointSafe || startingFrame == StartingFrameCategory.HEAVY_OBESE
+        val primarySets = when {
+            isHeavyFrame -> 3
+            archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD ||
+                archetype == GoalTrainingArchetype.PROPORTION_SCULPT -> 4
+            else -> 3
+        }
+        val useGuided = isJointSafe || isHeavyFrame
 
         if (sex == BiologicalSex.FEMALE) {
             val rotatedFemale = when (day.dayIndex) {
-                0 -> listOf(
-                    exHipThrust("d1_fb_thrust", 1, primarySets, reps, 55f),
-                    exSeatedLegCurl("d1_fb_curl", 2, 3, reps, 32f),
-                    exCableKickback("d1_fb_kick", 3, 3, 15, 14f),
-                    exHipAbductor("d1_fb_abd", 4, 3, 15, 42f),
-                    exKneelingCableCrunch("d1_fb_crunch", 5, 3, 15, 18f)
-                )
+                0 -> if (isFatLossPhase) {
+                    listOf(
+                        exSledLegPress("d1_fb_fl_press", 1, 3, 15, gluteBiased = true, loadKg = 78f),
+                        exHipThrust("d1_fb_fl_thrust", 2, 3, 15, 52f),
+                        exSeatedLegCurl("d1_fb_fl_curl", 3, 3, 15, 32f),
+                        exHipAbductor("d1_fb_fl_abd", 4, 3, 15, 40f),
+                        exKneelingCableCrunch("d1_fb_fl_crunch", 5, 3, 15, 18f)
+                    )
+                } else {
+                    listOf(
+                        exHipThrust("d1_fb_thrust", 1, primarySets, reps, 55f),
+                        exSeatedLegCurl("d1_fb_curl", 2, 3, reps, 32f),
+                        exCableKickback("d1_fb_kick", 3, 3, 15, 14f),
+                        exHipAbductor("d1_fb_abd", 4, primarySets, 15, 42f),
+                        exKneelingCableCrunch("d1_fb_crunch", 5, 3, 15, 18f)
+                    )
+                }
                 1 -> listOf(
                     exLatPulldown("d2_fb_pull", 1, 3, reps, neutralGrip = true, loadKg = 32f),
                     exShoulderPress("d2_fb_sh", 2, 3, reps, useMachine = useGuided, loadKg = 10f),
@@ -2076,28 +2343,39 @@ object CombatSplitCatalog {
                 )
                 2 -> listOf(
                     exSledLegPress("d3_fb_press", 1, primarySets, reps, gluteBiased = true, loadKg = 85f),
-                    exRomanianDeadlift("d3_fb_rdl", 2, 3, reps, 20f),
-                    exSplitSquat("d3_fb_split", 3, 3, 10, isSupported = useGuided, loadKg = 10f),
+                    if (useGuided) exSeatedLegCurl("d3_fb_curl", 2, 3, reps, 32f)
+                    else exRomanianDeadlift("d3_fb_rdl", 2, 3, reps, 20f),
+                    exSplitSquat("d3_fb_split", 3, 3, if (isFatLossPhase) 12 else 10, isSupported = useGuided, loadKg = 10f),
                     exCalfRaise("d3_fb_calf", 4, 3, 15, 38f),
                     exCaptainsChairKneeRaise("d3_fb_knee", 5, 3, 15)
                 )
-                3 -> listOf(
-                    exSeatedCableRow("d4_fb_row", 1, 3, reps, 28f),
-                    exCableLateralRaise("d4_fb_lat", 2, 3, 15, 6f),
-                    exDbGluteBridge("d4_fb_bridge", 3, primarySets, 12, 28f),
-                    exFacePulls("d4_fb_face", 4, 3, 15, 12f),
-                    exKneelingCableCrunch("d4_fb_crunch", 5, 3, 15, 18f)
-                )
+                3 -> if (archetype == GoalTrainingArchetype.CURVY_OR_MASS_BUILD && !isHeavyFrame) {
+                    listOf(
+                        exHipThrust("d4_fb_cv_thrust", 1, 4, 10, 60f),
+                        exSeatedCableRow("d4_fb_cv_row", 2, 3, 12, 28f),
+                        exCableLateralRaise("d4_fb_cv_lat", 3, 3, 15, 6f),
+                        exCableKickback("d4_fb_cv_kick", 4, 3, 12, 15f),
+                        exKneelingCableCrunch("d4_fb_cv_crunch", 5, 3, 15, 18f)
+                    )
+                } else {
+                    listOf(
+                        exSeatedCableRow("d4_fb_row", 1, 3, reps, 28f),
+                        exCableLateralRaise("d4_fb_lat", 2, 3, 15, 6f),
+                        exDbGluteBridge("d4_fb_bridge", 3, primarySets, 12, 28f),
+                        exFacePulls("d4_fb_face", 4, 3, 15, 12f),
+                        exKneelingCableCrunch("d4_fb_crunch", 5, 3, 15, 18f)
+                    )
+                }
                 4 -> listOf(
                     exSledLegPress("d5_fb_press", 1, primarySets, reps, gluteBiased = true, loadKg = 85f),
-                    exHipAbductor("d5_fb_abd", 2, 4, 15, 44f),
+                    exHipAbductor("d5_fb_abd", 2, primarySets, 15, 44f),
                     exDbGluteBridge("d5_fb_bridge", 3, 3, 15, 28f),
                     exCableKickback("d5_fb_kick", 4, 3, 15, 14f),
                     exCablePallofHold("d5_fb_pallof", 5, 3, 40, 10f)
                 )
                 else -> listOf(
                     exLatPulldown("d6_fb_pull", 1, 3, reps, neutralGrip = false, loadKg = 32f),
-                    exShoulderPress("d6_fb_sh", 2, 3, reps, useMachine = true, loadKg = 12f),
+                    exShoulderPress("d6_fb_sh", 2, 3, reps, useMachine = useGuided, loadKg = 12f),
                     exFacePulls("d6_fb_face", 3, 3, 15, 12f),
                     exOverheadCableTricep("d6_fb_ohtri", 4, 3, 15, 12f),
                     exKneelingCableCrunch("d6_fb_crunch", 5, 3, 15, 18f)
@@ -2110,59 +2388,113 @@ object CombatSplitCatalog {
         }
 
         val rotatedMale = when {
-            day.dayIndex == 0 && "shoulder" in lower -> listOf(
-                exInclinePress("d1_m3b_inc", 1, primarySets, reps, useMachine = useGuided),
-                exPecDeckFly("d1_m3b_fly", 2, 3, 12),
-                exShoulderPress("d1_m3b_sh", 3, 3, reps, useMachine = true, loadKg = 20f),
-                exCableLateralRaise("d1_m3b_lat", 4, 3, 15, 9f),
-                exOverheadCableTricep("d1_m3b_ohtri", 5, 3, 12, 20f)
+            day.id == "DAY_A" -> listOf(
+                exInclinePress("da_m3b_hpress", 1, primarySets, reps, useMachine = useGuided),
+                if (useGuided) exSledLegPress("da_m3b_quad", 2, primarySets, reps, gluteBiased = false, loadKg = 105f)
+                else exGobletSquat("da_m3b_quad", 2, primarySets, reps, 22f),
+                exLatPulldown("da_m3b_vpull", 3, primarySets, reps, neutralGrip = true, loadKg = 50f),
+                exSeatedDbLateralRaise("da_m3b_lat", 4, 3, 15, 8f),
+                exCablePallofHold("da_m3b_core", 5, 3, 40, 0f)
             )
-            day.dayIndex == 0 -> listOf(
-                exMidChestPress("d1_mb_chest", 1, primarySets, reps, useMachine = useGuided),
-                exPecDeckFly("d1_mb_fly", 2, 3, 12),
-                exOverheadCableTricep("d1_mb_ohtri", 3, 3, 12, 20f),
-                exAssistedOrBenchDips("d1_mb_dips", 4, 3, 12, isJointSafe = useGuided),
-                exKneelingCableCrunch("d1_mb_crunch", 5, 3, 15, 25f)
+            day.id == "DAY_B" -> listOf(
+                exChestSupportedRow("db_m3b_hpull", 1, primarySets, reps, 46f),
+                if (useGuided) exDbGluteBridge("db_m3b_hinge", 2, primarySets, reps, 26f)
+                else exSeatedLegCurl("db_m3b_hinge", 2, primarySets, reps, 40f),
+                exShoulderPress("db_m3b_press", 3, primarySets, reps, useMachine = useGuided, loadKg = 18f),
+                if (isFatLossPhase) exTricepRopePushdown("db_m3b_arm", 4, 3, 15, 20f)
+                else exHammerCurl("db_m3b_arm", 4, 3, 12, 12f),
+                exCablePallofHold("db_m3b_oblique", 5, 3, 45, 0f)
             )
-            day.dayIndex == 1 -> listOf(
-                exLatPulldown("d2_mb_closepull", 1, primarySets, reps, neutralGrip = true, loadKg = 50f),
-                exSeatedCableRow("d2_mb_row", 2, 3, reps, 48f),
-                exFacePulls("d2_mb_face", 3, 3, 15, 18f),
-                exHammerCurl("d2_mb_hammer", 4, 3, 12, 12f),
-                exPreacherOrCableCurl("d2_mb_preacher", 5, 3, 12, usePreacher = true, loadKg = 22f)
+            day.id == "DAY_C" -> listOf(
+                exSplitSquat("dc_m3b_unileg", 1, primarySets, reps, isSupported = useGuided, loadKg = 14f),
+                // Fixed inverted boolean: joint-safe users get guided machine shoulder press
+                exShoulderPress("dc_m3b_vpress", 2, primarySets, reps, useMachine = useGuided, loadKg = 18f),
+                exWideGripSeatedRow("dc_m3b_uppull", 3, 3, reps, 44f),
+                if (useGuided || isFatLossPhase) exAssistedOrBenchDips("dc_m3b_finisher", 4, 3, 15, isJointSafe = true)
+                else exPecDeckFly("dc_m3b_finisher", 4, 3, 12),
+                exCaptainsChairKneeRaise("dc_m3b_lowabs", 5, 3, 15)
             )
+            day.dayIndex == 0 -> if (isFatLossPhase) {
+                listOf(
+                    exInclinePress("d1_mb_fl_inc", 1, 3, reps, useMachine = useGuided),
+                    exMidChestPress("d1_mb_fl_chest", 2, 3, reps, useMachine = useGuided),
+                    exAssistedOrBenchDips("d1_mb_fl_dips", 3, 3, 15, isJointSafe = true),
+                    exOverheadCableTricep("d1_mb_fl_ohtri", 4, 3, 15, 18f),
+                    exKneelingCableCrunch("d1_mb_fl_crunch", 5, 3, 15, 25f)
+                )
+            } else {
+                listOf(
+                    exMidChestPress("d1_mb_chest", 1, primarySets, reps, useMachine = useGuided),
+                    exPecDeckFly("d1_mb_fly", 2, 3, 12),
+                    exOverheadCableTricep("d1_mb_ohtri", 3, 3, 12, 20f),
+                    exAssistedOrBenchDips("d1_mb_dips", 4, 3, 12, isJointSafe = useGuided),
+                    exKneelingCableCrunch("d1_mb_crunch", 5, 3, 15, 25f)
+                )
+            }
+            day.dayIndex == 1 -> if (isFatLossPhase) {
+                // Preserve Phase-1 fat-loss / heavy-frame compounds & core — zero double bicep-curl filler
+                listOf(
+                    exLatPulldown("d2_mb_fl_closepull", 1, 3, reps, neutralGrip = true, loadKg = 48f),
+                    exWideGripSeatedRow("d2_mb_fl_widerow", 2, 3, reps, 46f),
+                    exChestSupportedRow("d2_mb_fl_csrow", 3, 3, reps, 42f),
+                    exFacePulls("d2_mb_fl_face", 4, 3, 15, 18f),
+                    exCaptainsChairKneeRaise("d2_mb_fl_knee", 5, 3, 15)
+                )
+            } else {
+                listOf(
+                    exLatPulldown("d2_mb_closepull", 1, primarySets, reps, neutralGrip = true, loadKg = 50f),
+                    exSeatedCableRow("d2_mb_row", 2, 3, reps, 48f),
+                    exFacePulls("d2_mb_face", 3, 3, 15, 18f),
+                    exHammerCurl("d2_mb_hammer", 4, 3, 12, 12f),
+                    exPreacherOrCableCurl("d2_mb_preacher", 5, 3, 12, usePreacher = true, loadKg = 22f)
+                )
+            }
             day.dayIndex == 2 -> listOf(
                 if (useGuided) exSledLegPress("d3_mb_press", 1, primarySets, reps, loadKg = 105f)
                 else exGobletSquat("d3_mb_goblet", 1, primarySets, reps, 24f),
-                exSplitSquat("d3_mb_split", 2, 3, 10, isSupported = useGuided, loadKg = 14f),
-                exRomanianDeadlift("d3_mb_rdl", 3, 3, 12, 24f),
+                exSplitSquat("d3_mb_split", 2, 3, if (isFatLossPhase) 12 else 10, isSupported = useGuided, loadKg = 14f),
+                if (useGuided) exSeatedLegCurl("d3_mb_curl", 3, 3, 14, 40f)
+                else exRomanianDeadlift("d3_mb_rdl", 3, 3, 12, 24f),
                 exCalfRaise("d3_mb_calf", 4, 3, 15, 52f),
                 exCaptainsChairKneeRaise("d3_mb_knee", 5, 3, 15)
             )
-            day.dayIndex == 3 -> listOf(
-                exShoulderPress("d4_mb_sh", 1, primarySets, reps, useMachine = useGuided, loadKg = 18f),
-                exCableLateralRaise("d4_mb_lat", 2, 4, 15, 9f),
-                exFacePulls("d4_mb_face", 3, 3, 15, 18f),
-                exInclineDbCurl("d4_mb_inccurl", 4, 3, 12, 12f),
-                exCablePallofHold("d4_mb_pallof", 5, 3, 45, 12f)
-            )
+            day.dayIndex == 3 -> if (isFatLossPhase) {
+                listOf(
+                    exShoulderPress("d4_mb_fl_sh", 1, 3, reps, useMachine = useGuided, loadKg = 18f),
+                    exCableLateralRaise("d4_mb_fl_lat", 2, 3, 15, 9f),
+                    exWideGripSeatedRow("d4_mb_fl_row", 3, 3, 15, 44f),
+                    exFacePulls("d4_mb_fl_face", 4, 3, 15, 18f),
+                    exCablePallofHold("d4_mb_fl_pallof", 5, 3, 45, 12f)
+                )
+            } else {
+                listOf(
+                    exShoulderPress("d4_mb_sh", 1, primarySets, reps, useMachine = useGuided, loadKg = 18f),
+                    exCableLateralRaise("d4_mb_lat", 2, 4, 15, 9f),
+                    exFacePulls("d4_mb_face", 3, 3, 15, 18f),
+                    exInclineDbCurl("d4_mb_inccurl", 4, 3, 12, 12f),
+                    exCablePallofHold("d4_mb_pallof", 5, 3, 45, 12f)
+                )
+            }
             day.dayIndex == 4 && "back" in lower -> listOf(
                 exChestSupportedRow("d5_m6b_csrow", 1, primarySets, reps, 48f),
                 exLatPulldown("d5_m6b_widepull", 2, 3, reps, neutralGrip = false, loadKg = 50f),
                 exFacePulls("d5_m6b_face", 3, 3, 15, 18f),
-                exPreacherOrCableCurl("d5_m6b_curl", 4, 3, 12, usePreacher = false, loadKg = 22f),
+                if (isFatLossPhase) exKneelingCableCrunch("d5_m6b_crunch", 4, 3, 15, 25f)
+                else exPreacherOrCableCurl("d5_m6b_curl", 4, 3, 12, usePreacher = false, loadKg = 22f),
                 exOverheadCableTricep("d5_m6b_ohtri", 5, 3, 12, 20f)
             )
             day.dayIndex == 4 -> listOf(
-                exMidChestPress("d5_mb_chest", 1, 3, reps, useMachine = true),
+                exMidChestPress("d5_mb_chest", 1, 3, reps, useMachine = useGuided),
                 exChestSupportedRow("d5_mb_csrow", 2, 3, reps, 46f),
                 exCableLateralRaise("d5_mb_lat", 3, 3, 15, 9f),
-                exHammerCurl("d5_mb_hammer", 4, 3, 12, 12f),
+                if (isFatLossPhase) exFacePulls("d5_mb_face", 4, 3, 15, 18f)
+                else exHammerCurl("d5_mb_hammer", 4, 3, 12, 12f),
                 exCaptainsChairKneeRaise("d5_mb_knee", 5, 3, 15)
             )
             else -> listOf(
                 exSledLegPress("d6_m6b_press", 1, primarySets, reps, loadKg = 110f),
-                exRomanianDeadlift("d6_m6b_rdl", 2, 3, 12, 26f),
+                if (useGuided) exSeatedLegCurl("d6_m6b_curl", 2, 3, 14, 42f)
+                else exRomanianDeadlift("d6_m6b_rdl", 2, 3, 12, 26f),
                 exLegExtension("d6_m6b_ext", 3, 3, 15, 42f),
                 exCalfRaise("d6_m6b_calf", 4, 3, 15, 55f),
                 exKneelingCableCrunch("d6_m6b_crunch", 5, 3, 15, 25f)

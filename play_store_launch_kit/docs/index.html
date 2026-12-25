@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Coach — Offline Voice Fitness Coach &amp; Wake-Up Workout Alarms</title>
+  <meta name="description" content="Offline-first Android fitness coach with spoken voice coaching, lock-screen workout alarms, Shake/Math dismiss missions, PR tracking, and simple protein logging." />
+  <meta property="og:title" content="Apex Coach — Offline Voice Fitness Coach" />
+  <meta property="og:description" content="Wake up on time, lift smarter every week, and train 100% offline." />
+  <meta property="og:image" content="feature_graphic.png" />
+  <style>
+    :root {
+      --bg: #050608;
+      --surface: #0B0E14;
+      --surface-alt: #10151E;
+      --border: #1E232B;
+      --grid: #151A22;
+      --amber: #FF9F0A;
+      --red: #FF453A;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+      background-size: 36px 36px;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.6;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 18px 72px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      font-size: 1rem;
+      color: var(--text);
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      background: var(--amber);
+      display: inline-block;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .lang-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      padding: 8px 14px;
+      min-height: 40px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .lang-btn.active {
+      background: var(--amber);
+      color: #050608;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 36px 28px;
+      position: relative;
+      margin-bottom: 28px;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--amber);
+      border-style: solid;
+    }
+    .hero::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .hero::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+    .eyebrow {
+      color: var(--amber);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: clamp(1.85rem, 4.5vw, 2.9rem);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+      max-width: 720px;
+    }
+    .subhead {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 660px;
+      margin-bottom: 26px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 22px;
+      border-radius: 3px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: opacity 0.12s linear;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary {
+      background: var(--amber);
+      color: #050608;
+      border: 1px solid var(--amber);
+    }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+    }
+    .stat {
+      border-left: 2px solid var(--border);
+      padding-left: 12px;
+    }
+    .stat-val {
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.1rem;
+    }
+    .stat-lbl {
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .section-title {
+      color: var(--amber);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin: 34px 0 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+    }
+    .card-code {
+      color: var(--amber);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      margin-bottom: 6px;
+    }
+    .card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 8px;
+    }
+    .card p {
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+    .beta-box {
+      margin-top: 30px;
+      background: var(--surface);
+      border: 1px solid var(--amber);
+      border-radius: 4px;
+      padding: 26px 24px;
+    }
+    .beta-box h2 {
+      font-size: 1.25rem;
+      margin-bottom: 10px;
+    }
+    .beta-steps {
+      list-style: none;
+      margin: 14px 0 20px;
+    }
+    .beta-steps li {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .beta-steps li:last-child { border-bottom: 0; }
+    .step-num {
+      color: var(--amber);
+      font-weight: 800;
+      margin-right: 10px;
+    }
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    footer a { color: var(--amber); text-decoration: none; }
+    [data-lang="sw"] { display: none; }
+    body.sw [data-lang="en"] { display: none; }
+    body.sw [data-lang="sw"] { display: block; }
+    span[data-lang="sw"], a[data-lang="sw"] { display: none; }
+    body.sw span[data-lang="en"], body.sw a[data-lang="en"] { display: none; }
+    body.sw span[data-lang="sw"] { display: inline; }
+    body.sw a[data-lang="sw"] { display: inline-flex; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand mono"><span class="dot"></span> APEX COACH</div>
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button class="lang-btn mono active" id="btn-en" type="button" onclick="setLang('en')">EN</button>
+          <button class="lang-btn mono" id="btn-sw" type="button" onclick="setLang('sw')">SW</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <img src="feature_graphic.png" alt="Apex Coach — Offline Voice Coach and Wake-Up Workout Alarms" style="width:100%;height:auto;border:1px solid #1E232B;border-radius:3px;margin-bottom:22px;display:block;" />
+      <div class="eyebrow mono">
+        <span data-lang="en">ANDROID BETA // 100% OFFLINE-FIRST FITNESS SYSTEM</span>
+        <span data-lang="sw">ANDROID BETA // KOCHA WA MAZOEZI BILA MTANDAO 100%</span>
+      </div>
+
+      <h1 data-lang="en">Wake up on time. Lift smarter every week. Train offline.</h1>
+      <h1 data-lang="sw">Amka kwa wakati. Boresha mazoezi kila wiki. Fanya mazoezi bila bando.</h1>
+
+      <p class="subhead" data-lang="en">
+        Apex Coach combines real lock-screen workout alarms, 5 spoken offline voice coaches, beat-last-week PR tracking, muscle recovery heatmaps, and 1-tap protein logging — with zero account wall and zero data tracking.
+      </p>
+      <p class="subhead" data-lang="sw">
+        Apex Coach inachanganya alamu halisi za kuamsha mazoezi, makocha 5 wa sauti bila intaneti, ufuatiliaji wa rekodi zako (PR), ramani ya kupumzika misuli, na mpangilio rahisi wa protini — bila usajili wa akaunti wala bando.
+      </p>
+
+      <div class="cta-row">
+        <a data-lang="en" class="btn btn-primary mono" href="mailto:bestfurniture110@gmail.com?subject=Apex%20Coach%20Beta%20Access&body=Hi!%20Please%20send%20me%20the%20Apex%20Coach%20Android%20Beta%20APK%20%2B%20Play%20Store%20tester%20invite.%0A%0AMy%20Android%20phone%20model%3A%20">
+          JOIN FOUNDER BETA (FREE)
+        </a>
+        <a data-lang="sw" class="btn btn-primary mono" href="mailto:bestfurniture110@gmail.com?subject=Kujiunga%20na%20Apex%20Coach%20Beta&body=Habari!%20Tafadhali%20nitumie%20APK%20ya%20Apex%20Coach%20Beta.%0A%0AAina%20ya%20simu%20yangu%20ya%20Android%3A%20">
+          JIUNGE NA BETA BURE
+        </a>
+        <a data-lang="en" class="btn btn-secondary mono" href="privacy.html">PRIVACY POLICY</a>
+        <a data-lang="sw" class="btn btn-secondary mono" href="privacy.html">SERA YA FARAGHA</a>
+      </div>
+
+      <div class="telemetry-strip mono">
+        <div class="stat">
+          <div class="stat-val">100% OFFLINE</div>
+          <div class="stat-lbl" data-lang="en">ZERO CLOUD LAG</div>
+          <div class="stat-lbl" data-lang="sw">BILA BANDO</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">5 VOICE COACHES</div>
+          <div class="stat-lbl" data-lang="en">DRILL · BOXING · KIND</div>
+          <div class="stat-lbl" data-lang="sw">SAUTI 5 ZA UKOCHA</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">SHAKE / MATH</div>
+          <div class="stat-lbl" data-lang="en">ALARM MISSIONS</div>
+          <div class="stat-lbl" data-lang="sw">ALAMU ZA KUAMSHA</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">EN · SW · FR · ES</div>
+          <div class="stat-lbl" data-lang="en">4 LANGUAGES</div>
+          <div class="stat-lbl" data-lang="sw">LUGHA 4 KAMILI</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title mono">
+      <span data-lang="en">// CORE CAPABILITIES</span>
+      <span data-lang="sw">// UWEZO MKUU WA APP</span>
+    </div>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-code mono">01 // ALARM ENGINE</div>
+        <h3 data-lang="en">Unignorable Workout Alarms</h3>
+        <h3 data-lang="sw">Alamu Ambazo Huwezi Kulala Tena</h3>
+        <p data-lang="en">Wakes your locked screen with spoken coach audio plus optional Shake 15x or Wake-Up Math missions before silencing.</p>
+        <p data-lang="sw">Huamsha skrini iliyofungwa kwa sauti ya kocha pamoja na changamoto ya kutikisa simu mara 15 au hesabu fupi kabla ya kuzima.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-code mono">02 // PROGRESSION</div>
+        <h3 data-lang="en">Beat-Last-Week Ghost Targets</h3>
+        <h3 data-lang="sw">Shinda Uzito wa Wiki Iliyopita</h3>
+        <p data-lang="en">Every exercise shows your previous weight &amp; reps, detects instant Personal Records, and includes a visual Barbell Plate Calculator.</p>
+        <p data-lang="sw">Kila zoezi linaonyesha uzito na marudio yako ya awali, linagundua rekodi mpya (PR) papo hapo, na lina kikokotoo cha vyuma.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-code mono">03 // TELEMETRY</div>
+        <h3 data-lang="en">Recovery Heatmap &amp; Victory Cards</h3>
+        <h3 data-lang="sw">Ramani ya Misuli &amp; Kadi za Ushindi</h3>
+        <p data-lang="en">Track fresh vs. fatigued muscle groups, weekly coach grades, private before/after photos, and 1-tap shareable streak cards.</p>
+        <p data-lang="sw">Fuatilia misuli iliyochoka, alama yako ya wiki, picha zako binafsi za mabadiliko, na kadi nzuri za kushiriki ushindi wako.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-code mono">04 // NUTRITION</div>
+        <h3 data-lang="en">Honest Protein &amp; Meal Targets</h3>
+        <h3 data-lang="sw">Malengo Halisi ya Protini na Kalori</h3>
+        <p data-lang="en">Calibrated daily calories and protein floors with 1-tap Saved Go-To Meals and real-food Protein Gap suggestions.</p>
+        <p data-lang="sw">Malengo ya kweli ya kalori na protini pamoja na vyakula unavyopenda vya mguso mmoja na ushauri wa kujaza pengo la protini.</p>
+      </article>
+    </section>
+
+    <section class="beta-box">
+      <div class="eyebrow mono">
+        <span data-lang="en">// FOUNDER BETA SQUAD (FIRST 20 TESTERS)</span>
+        <span data-lang="sw">// KIKOSI CHA BETA (WAJARIBU 20 WA KWANZA)</span>
+      </div>
+      <h2 data-lang="en">Help shape Apex Coach before Google Play launch</h2>
+      <h2 data-lang="sw">Saidia kuboresha Apex Coach kabla ya uzinduzi wa Google Play</h2>
+      <ul class="beta-steps">
+        <li data-lang="en"><span class="step-num mono">01</span>Request the latest Android Beta APK via email and install in 30 seconds.</li>
+        <li data-lang="sw"><span class="step-num mono">01</span>Omba APK mpya ya Android Beta kwa barua pepe na uisakinishe ndani ya sekunde 30.</li>
+        <li data-lang="en"><span class="step-num mono">02</span>Complete 1 workout, test a 15-second lock-screen alarm, and share a Victory Card.</li>
+        <li data-lang="sw"><span class="step-num mono">02</span>Maliza mazoezi 1, jaribu alamu ya sekunde 15, na shiriki Kadi yako ya Ushindi.</li>
+        <li data-lang="en"><span class="step-num mono">03</span>Tap <strong>Settings &rarr; Send Beta Feedback</strong> in-app to tell us what to improve — Founder testers get early Pro perks on launch.</li>
+        <li data-lang="sw"><span class="step-num mono">03</span>Gusa <strong>Mipangilio &rarr; Tuma Maoni ya Beta</strong> ndani ya app — wajaribu wa kwanza watapata zawadi ya Founder Pro siku ya uzinduzi.</li>
+      </ul>
+      <a data-lang="en" class="btn btn-primary mono" href="mailto:bestfurniture110@gmail.com?subject=Apex%20Coach%20Founder%20Beta&body=Count%20me%20in%20for%20the%20Apex%20Coach%20Beta!%20My%20Play%20Store%20Gmail%20is%3A%20">
+        REQUEST BETA APK NOW
+      </a>
+      <a data-lang="sw" class="btn btn-primary mono" href="mailto:bestfurniture110@gmail.com?subject=Apex%20Coach%20Founder%20Beta&body=Nihesabu%20kwenye%20Apex%20Coach%20Beta!%20Gmail%20yangu%20ya%20Play%20Store%20ni%3A%20">
+        OMBA APK YA BETA SASA
+      </a>
+    </section>
+
+    <footer class="mono">
+      <span>APEX COACH &middot; BUILT FOR CONSISTENCY</span>
+      <span>
+        <a href="privacy.html">PRIVACY POLICY</a> &nbsp;&middot;&nbsp;
+        <a href="mailto:bestfurniture110@gmail.com">bestfurniture110@gmail.com</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    function setLang(lang) {
+      document.body.classList.toggle('sw', lang === 'sw');
+      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+      document.getElementById('btn-sw').classList.toggle('active', lang === 'sw');
+      document.documentElement.lang = lang;
+    }
+  </script>
+</body>
+</html>

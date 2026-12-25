@@ -3,14 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -67,21 +64,23 @@ import com.example.domain.SupplementPreference
 import com.example.system.ApexNotificationScheduler
 import com.example.system.OperationalCheckpoint
 import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
 import com.example.ui.theme.NominalGreen
+import com.example.ui.theme.OnInvertedInk
 import com.example.ui.theme.PureWhiteCard
-import com.example.ui.theme.RoyalBlue
-import com.example.ui.theme.RoyalBlueSoft
 import com.example.ui.theme.SoftSurfaceTint
+import com.example.ui.theme.TabularNumbersStyle
+import com.example.ui.theme.IsApexDarkTheme
 import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
-import com.example.ui.theme.TimerAmber
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val DangerRed = Color(0xFFDC2626)
-private val DangerRedSoft = Color(0xFFFEF2F2)
-private val DangerRedBorder = Color(0xFFFECACA)
-private val EmeraldSoft = Color(0xFFECFDF5)
+private val DangerRed = Color(0xFFEF4444)
+private val DangerRedSoft: Color get() = if (IsApexDarkTheme) Color(0xFF2E1418) else Color(0xFFFEF2F2)
+private val DangerRedBorder: Color get() = if (IsApexDarkTheme) Color(0xFF6E2931) else Color(0xFFFECACA)
+private val EmeraldSoft: Color get() = if (IsApexDarkTheme) Color(0xFF0F2B22) else Color(0xFFECFDF5)
 
 /**
  * 1. LIVE MIRROR-TO-TARGET BODY DIRECTION & MOTIVATOR BANNER
@@ -96,7 +95,7 @@ fun TransformationMissionCoachCard(
 ) {
     val direction = report.metabolicDirection
     val deepInk = Color(0xFF0F172A)
-    val hairlineSubtle = Color(0xFFEEF2F6)
+    val hairlineSubtle = CardBorderLight
 
     val weightTransitionText = when (direction) {
         MetabolicDirection.GAIN_LEAN_MASS ->
@@ -129,7 +128,8 @@ fun TransformationMissionCoachCard(
             .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0A0F172A))
             .testTag("card_transformation_mission_coach"),
         shape = RoundedCornerShape(18.dp),
-        color = PureWhiteCard
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight)
     ) {
         Column(
             modifier = Modifier
@@ -149,16 +149,24 @@ fun TransformationMissionCoachCard(
                     fontWeight = FontWeight.Bold
                 )
 
-                Text(
-                    text = "Edit Goal",
-                    fontSize = 12.sp,
-                    color = RoyalBlue,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onRecalibrateClick() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                Surface(
+                    onClick = onRecalibrateClick,
+                    shape = RoundedCornerShape(999.dp),
+                    color = NeutralToggleTrack,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Edit Goal",
+                            fontSize = 12.sp,
+                            color = deepInk,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
 
             TransformationSilhouetteComparisonBanner(
@@ -167,8 +175,8 @@ fun TransformationMissionCoachCard(
                 sex = profile.biologicalSex,
                 startPresetOverride = PhysiqueSilhouettePreset.fromCardId(profile.selectedStartingShapeCardId),
                 goalPresetOverride = PhysiqueSilhouettePreset.fromCardId(profile.selectedGoalCardId),
-                startTitleOverride = "${report.currentWeightKg.roundToInt()} kg Now",
-                goalTitleOverride = "${report.targetBodyweightKg.roundToInt()} kg Goal",
+                startTitleOverride = "${com.example.domain.UnitFormatter.formatWeightRounded(report.currentWeightKg, profile.useMetricUnits)} Now",
+                goalTitleOverride = "${com.example.domain.UnitFormatter.formatWeightRounded(report.targetBodyweightKg, profile.useMetricUnits)} Goal",
                 compactMode = true
             )
 
@@ -185,13 +193,15 @@ fun TransformationMissionCoachCard(
                 ) {
                     Text(
                         text = "WEIGHT TRAJECTORY",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = TextSecondarySlate,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.4.sp
                     )
                     Text(
                         text = weightTransitionText,
+                        style = TabularNumbersStyle,
+                        fontFamily = JetBrainsMonoFamily,
                         fontSize = 12.sp,
                         color = deepInk,
                         fontWeight = FontWeight.Bold
@@ -213,13 +223,15 @@ fun TransformationMissionCoachCard(
                 ) {
                     Text(
                         text = "DAILY TARGET",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = TextSecondarySlate,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.4.sp
                     )
                     Text(
                         text = "${report.caloricDeficitCeilingKcal} kcal • ${report.dailyProteinFloorGrams}g P",
+                        style = TabularNumbersStyle,
+                        fontFamily = JetBrainsMonoFamily,
                         fontSize = 12.sp,
                         color = deepInk,
                         fontWeight = FontWeight.Bold
@@ -233,6 +245,7 @@ fun TransformationMissionCoachCard(
                 text = coachMessage,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
+                fontWeight = FontWeight.Normal,
                 color = TextSecondarySlate
             )
         }
@@ -258,7 +271,7 @@ fun DailyProteinAndMealStationCard(
     val consumedProteinGrams = profile.consumedProteinGrams
     val proteinProgress = (consumedProteinGrams.toFloat() / targetProteinGrams.coerceAtLeast(1).toFloat())
         .coerceIn(0f, 1f)
-    val targetWaterMl = if (report.metabolicDirection == MetabolicDirection.GAIN_LEAN_MASS) 3200 else 3000
+    val targetWaterMl = com.example.domain.CalibrationCalculator.dailyWaterTargetMl(profile.bodyweightKg)
     val waterProgress = (profile.waterMilliliters.toFloat() / targetWaterMl.toFloat()).coerceIn(0f, 1f)
 
     val mealProposition = remember(
@@ -315,15 +328,15 @@ fun DailyProteinAndMealStationCard(
                     Icon(
                         imageVector = Icons.Default.Restaurant,
                         contentDescription = null,
-                        tint = RoyalBlue,
+                        tint = TextPrimarySlate,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "DAILY PROTEIN PROPOSITION & FOOD TABLE",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = TextPrimarySlate,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -331,17 +344,22 @@ fun DailyProteinAndMealStationCard(
 
                 Surface(
                     onClick = onResetNutrition,
-                    shape = RoundedCornerShape(6.dp),
-                    color = SoftSurfaceTint,
-                    border = BorderStroke(1.dp, CardBorderLight)
+                    shape = RoundedCornerShape(8.dp),
+                    color = NeutralToggleTrack,
+                    border = BorderStroke(1.dp, CardBorderLight),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(
-                        text = "RESET DAY",
-                        fontSize = 10.sp,
-                        color = TextSecondarySlate,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "RESET DAY",
+                            fontSize = 12.sp,
+                            color = TextPrimarySlate,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
@@ -352,25 +370,29 @@ fun DailyProteinAndMealStationCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Calibrated Daily Protein Floor",
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             color = TextPrimarySlate,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Budget: ${report.caloricDeficitCeilingKcal} kcal/day • ${(targetProteinGrams - consumedProteinGrams).coerceAtLeast(0)}g left today",
-                            fontSize = 11.sp,
+                            style = TabularNumbersStyle,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 12.sp,
                             color = TextSecondarySlate,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Normal
                         )
                     }
                     Text(
                         text = "$consumedProteinGrams / ${targetProteinGrams}g",
-                        fontSize = 19.sp,
-                        color = if (consumedProteinGrams >= targetProteinGrams) NominalGreen else RoyalBlue,
-                        fontWeight = FontWeight.ExtraBold
+                        style = TabularNumbersStyle,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 18.sp,
+                        color = if (consumedProteinGrams >= targetProteinGrams) NominalGreen else TextPrimarySlate,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
@@ -380,8 +402,8 @@ fun DailyProteinAndMealStationCard(
                         .fillMaxWidth()
                         .height(10.dp)
                         .clip(RoundedCornerShape(5.dp)),
-                    color = if (consumedProteinGrams >= targetProteinGrams) NominalGreen else RoyalBlue,
-                    trackColor = SoftSurfaceTint
+                    color = if (consumedProteinGrams >= targetProteinGrams) NominalGreen else TextPrimarySlate,
+                    trackColor = NeutralToggleTrack
                 )
             }
 
@@ -396,11 +418,11 @@ fun DailyProteinAndMealStationCard(
                         Surface(
                             onClick = { onSelectSupplementPreference(pref) },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) RoyalBlue else SoftSurfaceTint,
-                            border = BorderStroke(1.dp, if (isSelected) RoyalBlue else CardBorderLight),
+                            color = if (isSelected) TextPrimarySlate else NeutralToggleTrack,
+                            border = BorderStroke(1.dp, if (isSelected) TextPrimarySlate else CardBorderLight),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 40.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("supp_mode_${pref.name.lowercase()}")
                         ) {
                             Box(
@@ -409,9 +431,9 @@ fun DailyProteinAndMealStationCard(
                             ) {
                                 Text(
                                     text = pref.label,
-                                    fontSize = 11.sp,
-                                    color = if (isSelected) Color.White else TextPrimarySlate,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) OnInvertedInk else TextPrimarySlate,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -431,27 +453,28 @@ fun DailyProteinAndMealStationCard(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("btn_toggle_creatine_5g")
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "Daily Creatine Monohydrate (5g in water — ATP & muscle fullness)",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = TextPrimarySlate,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
                                 text = if (profile.creatine5gChecked) "✓ LOGGED" else "TAP TO LOG",
-                                fontSize = 11.sp,
-                                color = if (profile.creatine5gChecked) NominalGreen else RoyalBlue,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 12.sp,
+                                color = if (profile.creatine5gChecked) NominalGreen else TextPrimarySlate,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -461,10 +484,10 @@ fun DailyProteinAndMealStationCard(
             // TODAY'S 4-MEAL PROPOSITION BLUEPRINT (Auto-scaled to hit exact targetProteinGrams)
             Text(
                 text = "TODAY'S ${targetProteinGrams}G MEAL PROPOSITION (TAP ANCHOR AS YOU EAT)",
-                fontSize = 10.sp,
-                color = RoyalBlue,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp
+                fontSize = 12.sp,
+                color = TextSecondarySlate,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.4.sp
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -479,13 +502,14 @@ fun DailyProteinAndMealStationCard(
                     Surface(
                         onClick = { onLogMealProtein(slot.slotKey, slot.proteinGrams) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isLogged) EmeraldSoft else Color(0xFFF8FAFC),
+                        color = if (isLogged) EmeraldSoft else com.example.ui.theme.InnerFrameSurface,
                         border = BorderStroke(
                             width = if (isLogged) 1.5.dp else 1.dp,
                             color = if (isLogged) NominalGreen else CardBorderLight
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
                             .testTag("btn_log_meal_${slot.slotKey}")
                     ) {
                         Row(
@@ -501,34 +525,39 @@ fun DailyProteinAndMealStationCard(
                             ) {
                                 Text(
                                     text = "${slot.timeWindow} • ${slot.title}",
-                                    fontSize = 10.sp,
-                                    color = if (isLogged) NominalGreen else RoyalBlue,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontSize = 12.sp,
+                                    color = if (isLogged) NominalGreen else TextSecondarySlate,
+                                    fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = slot.menuDescription,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
                                     color = TextPrimarySlate,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "~${slot.approxCalories} kcal",
-                                    fontSize = 10.sp,
+                                    style = TabularNumbersStyle,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
                                     color = TextSecondarySlate
                                 )
                             }
 
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isLogged) NominalGreen else RoyalBlue
+                                color = if (isLogged) NominalGreen else TextPrimarySlate
                             ) {
                                 Text(
                                     text = if (isLogged) "✓ ${slot.proteinGrams}g" else "+${slot.proteinGrams}g",
+                                    style = TabularNumbersStyle,
+                                    fontFamily = JetBrainsMonoFamily,
                                     fontSize = 12.sp,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    color = if (isLogged) Color.White else OnInvertedInk,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -542,9 +571,11 @@ fun DailyProteinAndMealStationCard(
             Surface(
                 onClick = { showFoodTable = !showFoodTable },
                 shape = RoundedCornerShape(10.dp),
-                color = RoyalBlueSoft,
+                color = SoftSurfaceTint,
+                border = BorderStroke(1.dp, CardBorderLight),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("btn_toggle_protein_food_table")
             ) {
                 Row(
@@ -556,25 +587,26 @@ fun DailyProteinAndMealStationCard(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.TableChart,
                             contentDescription = null,
-                            tint = RoyalBlue,
+                            tint = TextPrimarySlate,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "PROTEIN FOOD & SUPPLEMENT TABLE (GRAMS PER FOOD)",
-                            fontSize = 11.sp,
-                            color = RoyalBlue,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 12.sp,
+                            color = TextPrimarySlate,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Icon(
                         imageVector = if (showFoodTable) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = "Toggle Food Table",
-                        tint = RoyalBlue
+                        tint = TextPrimarySlate
                     )
                 }
             }
@@ -593,16 +625,21 @@ fun DailyProteinAndMealStationCard(
                             Surface(
                                 onClick = { selectedFoodCategory = cat },
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (active) RoyalBlue else SoftSurfaceTint,
-                                border = BorderStroke(1.dp, if (active) RoyalBlue else CardBorderLight)
+                                color = if (active) TextPrimarySlate else NeutralToggleTrack,
+                                border = BorderStroke(1.dp, if (active) TextPrimarySlate else CardBorderLight),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text(
-                                    text = cat.label,
-                                    fontSize = 11.sp,
-                                    color = if (active) Color.White else TextPrimarySlate,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = cat.label,
+                                        fontSize = 12.sp,
+                                        color = if (active) OnInvertedInk else TextPrimarySlate,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
@@ -618,16 +655,16 @@ fun DailyProteinAndMealStationCard(
                     ) {
                         Text(
                             text = "FOOD / SUPPLEMENT & PORTION",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = TextSecondarySlate,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = "PROTEIN • TAP TO ADD",
-                            fontSize = 10.sp,
-                            color = RoyalBlue,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 12.sp,
+                            color = TextSecondarySlate,
+                            fontWeight = FontWeight.Medium
                         )
                     }
 
@@ -670,16 +707,19 @@ fun DailyProteinAndMealStationCard(
                                             ) {
                                                 Text(
                                                     text = food.qualityBadge,
-                                                    fontSize = 9.sp,
+                                                    fontSize = 12.sp,
                                                     color = TextSecondarySlate,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
                                         }
                                         Text(
                                             text = "${food.portionDescription} • ${food.caloriesKcal} kcal",
-                                            fontSize = 11.sp,
+                                            style = TabularNumbersStyle,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Normal,
                                             color = TextSecondarySlate
                                         )
                                     }
@@ -687,30 +727,32 @@ fun DailyProteinAndMealStationCard(
                                     Surface(
                                         onClick = { onAddFoodItemProtein(food.name, food.proteinGrams) },
                                         shape = RoundedCornerShape(8.dp),
-                                        color = RoyalBlueSoft,
-                                        border = BorderStroke(1.dp, RoyalBlue),
+                                        color = NeutralToggleTrack,
+                                        border = BorderStroke(1.dp, CardBorderLight),
                                         modifier = Modifier
-                                            .defaultMinSize(minHeight = 36.dp)
+                                            .defaultMinSize(minHeight = 48.dp)
                                             .testTag("btn_add_food_${food.id}")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Add,
                                                 contentDescription = "Add ${food.name}",
-                                                tint = RoyalBlue,
-                                                modifier = Modifier.size(14.dp)
+                                                tint = TextPrimarySlate,
+                                                modifier = Modifier.size(15.dp)
                                             )
                                             Text(
                                                 text = "${food.proteinGrams}g P",
+                                                style = TabularNumbersStyle,
+                                                fontFamily = JetBrainsMonoFamily,
                                                 fontSize = 12.sp,
-                                                color = RoyalBlue,
-                                                fontWeight = FontWeight.ExtraBold
+                                                color = TextPrimarySlate,
+                                                fontWeight = FontWeight.Bold
                                             )
-                                        }
+                        }
                                     }
                                 }
                             }
@@ -735,22 +777,24 @@ fun DailyProteinAndMealStationCard(
                         Icon(
                             imageVector = Icons.Default.WaterDrop,
                             contentDescription = null,
-                            tint = Color(0xFF0284C7),
+                            tint = TextSecondarySlate,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Daily Cold Water Floor (Kills Fake Hunger)",
                             fontSize = 12.sp,
                             color = TextSecondarySlate,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Normal
                         )
                     }
 
                     Text(
                         text = "${profile.waterMilliliters} / ${targetWaterMl}ml",
+                        style = TabularNumbersStyle,
+                        fontFamily = JetBrainsMonoFamily,
                         fontSize = 14.sp,
-                        color = Color(0xFF0284C7),
-                        fontWeight = FontWeight.ExtraBold
+                        color = TextPrimarySlate,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
@@ -760,29 +804,30 @@ fun DailyProteinAndMealStationCard(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp)),
-                    color = Color(0xFF0284C7),
-                    trackColor = SoftSurfaceTint
+                    color = TextPrimarySlate,
+                    trackColor = NeutralToggleTrack
                 )
 
                 Surface(
                     onClick = onAddWater,
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, Color(0xFFBAE6FD)),
+                    color = NeutralToggleTrack,
+                    border = BorderStroke(1.dp, CardBorderLight),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_add_water_500ml")
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 9.dp),
+                        modifier = Modifier.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "LOG +500 ML WATER",
                             fontSize = 12.sp,
-                            color = Color(0xFF0369A1),
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.5.sp
+                            color = TextPrimarySlate,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
                     }
                 }
@@ -853,10 +898,10 @@ fun AntiJunkRestraintShieldCard(
                     )
                     Text(
                         text = "ANTI-JUNK & CANDY RESTRAINT SHIELD",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = TextPrimarySlate,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
                     )
                 }
 
@@ -866,9 +911,11 @@ fun AntiJunkRestraintShieldCard(
                 ) {
                     Text(
                         text = "${profile.cravingsDefeatedToday} Cravings Crushed",
-                        fontSize = 10.sp,
+                        style = TabularNumbersStyle,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 12.sp,
                         color = if (profile.cravingsDefeatedToday > 0) NominalGreen else TextSecondarySlate,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -877,7 +924,8 @@ fun AntiJunkRestraintShieldCard(
             Text(
                 text = "Candy, soda, biscuits, and fried snacks are engineered to keep you soft. Lock these 4 daily barriers:",
                 fontSize = 12.sp,
-                lineHeight = 16.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Normal,
                 color = TextSecondarySlate
             )
 
@@ -924,10 +972,10 @@ fun AntiJunkRestraintShieldCard(
             // CRAVING INTERCEPTOR: "TEMPTED RIGHT NOW? TAP WHAT YOU ARE ABOUT TO EAT"
             Text(
                 text = "TEMPTED BY JUNK RIGHT NOW? TAP BEFORE EATING:",
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 color = DangerRed,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.4.sp
             )
 
             Row(
@@ -941,16 +989,21 @@ fun AntiJunkRestraintShieldCard(
                     Surface(
                         onClick = { selectedJunkId = item.id },
                         shape = RoundedCornerShape(999.dp),
-                        color = if (selected) DangerRed else SoftSurfaceTint,
-                        border = BorderStroke(1.dp, if (selected) DangerRed else CardBorderLight)
+                        color = if (selected) DangerRed else NeutralToggleTrack,
+                        border = BorderStroke(1.dp, if (selected) DangerRed else CardBorderLight),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text(
-                            text = item.name.substringBefore(" /"),
-                            fontSize = 11.sp,
-                            color = if (selected) Color.White else TextPrimarySlate,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = item.name.substringBefore(" /"),
+                                fontSize = 12.sp,
+                                color = if (selected) Color.White else TextPrimarySlate,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
@@ -986,38 +1039,41 @@ fun AntiJunkRestraintShieldCard(
                                 text = activeJunk.name,
                                 fontSize = 13.sp,
                                 color = DangerRed,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
                             text = "${activeJunk.emptyCalories} Empty kcal",
+                            style = TabularNumbersStyle,
+                            fontFamily = JetBrainsMonoFamily,
                             fontSize = 12.sp,
                             color = DangerRed,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
 
                     Text(
                         text = "DAMAGE: Wipes out ${String.format("%.1f", activeJunk.fatLossDaysWiped)} FULL DAYS of fat loss • Requires ${activeJunk.extraStepsToBurn} extra steps (${activeJunk.nonStopCardioMinutes} mins non-stop cardio) just to erase!",
                         fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        lineHeight = 17.sp,
                         color = Color(0xFF991B1B),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     Text(
                         text = activeJunk.brutalTruth,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Normal,
                         color = TextPrimarySlate
                     )
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = PureWhiteCard,
-                        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                        border = BorderStroke(1.dp, CardBorderLight),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -1026,14 +1082,14 @@ fun AntiJunkRestraintShieldCard(
                         ) {
                             Text(
                                 text = "DO THIS INSTEAD (CRAVING DIES IN 10 MINS):",
-                                fontSize = 10.sp,
-                                color = RoyalBlue,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 12.sp,
+                                color = TextSecondarySlate,
+                                fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = activeJunk.instantHighProteinSwap,
                                 fontSize = 12.sp,
-                                lineHeight = 16.sp,
+                                lineHeight = 17.sp,
                                 color = TextPrimarySlate,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1044,7 +1100,7 @@ fun AntiJunkRestraintShieldCard(
                         onClick = { onDefeatCraving(activeJunk.swapProteinGrams) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("btn_defeat_junk_craving"),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -1059,9 +1115,9 @@ fun AntiJunkRestraintShieldCard(
                         }
                         Text(
                             text = ctaText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = Color.White,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -1099,10 +1155,10 @@ private fun RestraintCheckPill(
             )
             Text(
                 text = label,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
                 color = if (checked) Color(0xFF065F46) else TextPrimarySlate,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1149,20 +1205,21 @@ fun AllDayCoachGuardianCard(
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
                         contentDescription = null,
-                        tint = if (alarmsArmed) RoyalBlue else TextSecondarySlate,
+                        tint = if (alarmsArmed) TextPrimarySlate else TextSecondarySlate,
                         modifier = Modifier.size(20.dp)
                     )
                     Column {
                         Text(
                             text = "24/7 COACH GUARDIAN REMINDERS",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = TextPrimarySlate,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.5.sp
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
                         Text(
                             text = "Fires protein, workout & anti-junk alerts even when closed",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
                             color = TextSecondarySlate
                         )
                     }
@@ -1173,9 +1230,9 @@ fun AllDayCoachGuardianCard(
                     onCheckedChange = onToggleAlarms,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = PureWhiteCard,
-                        checkedTrackColor = RoyalBlue,
-                        uncheckedThumbColor = TextSecondarySlate,
-                        uncheckedTrackColor = SoftSurfaceTint
+                        checkedTrackColor = TextPrimarySlate,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFFCBD5E1)
                     )
                 )
             }
@@ -1183,14 +1240,15 @@ fun AllDayCoachGuardianCard(
             if (!lastStatusMessage.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = RoyalBlueSoft,
+                    color = SoftSurfaceTint,
+                    border = BorderStroke(1.dp, CardBorderLight),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "✓ $lastStatusMessage",
-                        fontSize = 11.sp,
-                        color = RoyalBlue,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = TextPrimarySlate,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -1214,15 +1272,16 @@ fun AllDayCoachGuardianCard(
                         ) {
                             Text(
                                 text = "${cp.timeLabel} • ${cp.title}",
-                                fontSize = 11.sp,
-                                color = RoyalBlue,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 12.sp,
+                                color = TextPrimarySlate,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = cp.body,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                color = TextPrimarySlate,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = TextSecondarySlate,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1231,14 +1290,14 @@ fun AllDayCoachGuardianCard(
                         OutlinedButton(
                             onClick = { onTestCheckpoint(cp) },
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, RoyalBlue),
-                            modifier = Modifier.height(34.dp)
+                            border = BorderStroke(1.dp, CardBorderLight),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text(
                                 text = "PING",
-                                fontSize = 10.sp,
-                                color = RoyalBlue,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 12.sp,
+                                color = TextPrimarySlate,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

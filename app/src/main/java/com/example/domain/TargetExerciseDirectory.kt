@@ -1,11 +1,14 @@
 package com.example.domain
 
+import com.example.data.local.TrainingEnvironment
+import java.util.concurrent.ConcurrentHashMap
+
 enum class TargetBodyZone(
     val id: String,
     val label: String,
     val shortLabel: String
 ) {
-    ALL("ALL", "All 18 Targets", "All (18)"),
+    ALL("ALL", "All Targets", "All"),
     UPPER_GRIP("UPPER_GRIP", "Upper Body & Grip", "Upper & Grip"),
     CORE_PELVIC("CORE_PELVIC", "Abs, Waist & Kegel", "Core & Kegel"),
     LEGS_CURVES("LEGS_CURVES", "Legs, Booty & Calves", "Legs & Curves"),
@@ -316,7 +319,7 @@ object TargetExerciseDirectory {
             equipmentMode = PackEquipmentMode.ANYWHERE_MAT,
             exercises = listOf(
                 move("tx_cv_1", "Warm-Up", "Low-Impact Step Jacks", 1, "00:35", "Ankles & Calves", "Warm Achilles tendon with light rhythmic footwork.", ExerciseAnimationType.JUMPING_JACKS),
-                move("tx_cv_2", "Peak Calf", "Standing Single-Leg Calf Raise", 4, "x16", "Gastrocnemius", "Pause 2 full seconds on big-toe ball at top — zero bouncing.", ExerciseAnimationType.JUMPING_JACKS),
+                move("tx_cv_2", "Peak Calf", "Standing Single-Leg Calf Raise", 4, "x16", "Gastrocnemius", "Pause 2 full seconds on big-toe ball at top — zero bouncing.", ExerciseAnimationType.BODYWEIGHT_SQUATS),
                 move("tx_cv_3", "Soleus & Ankle", "Split Squat Ankle Knee-Over-Toe", 3, "x10", "Soleus & Ankle", "Glide front knee forward over toes while keeping heel planted.", ExerciseAnimationType.FORWARD_LUNGES),
                 move("tx_cv_4", "Lower Endurance", "Tempo Bodyweight Squats", 3, "x15", "Quads & Ankles", "Smooth 2-second squat keeping tripod foot rooted.", ExerciseAnimationType.BODYWEIGHT_SQUATS),
                 move("tx_cv_5", "Balance Control", "Forward Lunges Ankle Control", 3, "x12", "Ankle Stabilizers", "Decelerate softly through mid-foot and push back tall.", ExerciseAnimationType.FORWARD_LUNGES),
@@ -327,18 +330,18 @@ object TargetExerciseDirectory {
         // ==================== ZONE 4: NECK/TONGUE, VOICE & SKILLS ====================
         TargetExerciseGroup(
             id = "target_ex_jaw_neck_tongue",
-            shortChipLabel = "Neck, Jaw & Tongue",
-            title = "Jawline, Neck & Tongue Posture (Mewing)",
-            subtitle = "Roof-of-mouth tongue suction, anti-tech-neck chin tucks & hyoid tone",
+            shortChipLabel = "Neck & Jaw Posture",
+            title = "Jawline, Neck & Posture Alignment",
+            subtitle = "Palatal tongue posture, anti-tech-neck chin tucks & deep cervical tone",
             zone = TargetBodyZone.HEAD_VOICE_MOBILITY,
-            expectedResultsTimeline = "7–14 days taller head posture • 6–8 wks firmer neck & under-chin line",
+            expectedResultsTimeline = "7–14 days upright head posture • 6–8 wks stronger deep neck & submental posture (does not reshape adult jawbone)",
             durationMinutes = 12,
             caloriesKcal = 75,
             goalFocus = PackGoalFocus.MOBILITY_VITALITY,
             equipmentMode = PackEquipmentMode.ANYWHERE_MAT,
             exercises = listOf(
                 move("tx_jn_1", "Warm-Up", "Scapular Upper-Back Opener", 1, "00:30", "Upper Back & Neck Base", "Drop shoulders away from ears so cervical spine can stack tall.", ExerciseAnimationType.DOORFRAME_ROW),
-                move("tx_jn_2", "Tongue Posture", "Tongue-Roof Mewing Suction Hold", 3, "00:40", "Tongue & Submental Sling", "Flatten back + tip of tongue gently across roof of mouth, lips sealed, teeth lightly apart, nasal breathing.", ExerciseAnimationType.COBRA_STRETCH),
+                move("tx_jn_2", "Tongue Posture", "Palatal Tongue Posture Hold", 3, "00:40", "Tongue & Submental Sling", "Rest whole tongue gently against roof of mouth, lips sealed, teeth lightly apart, nasal breathing.", ExerciseAnimationType.COBRA_STRETCH),
                 move("tx_jn_3", "Anti-Tech-Neck", "Wall Cervical Chin-Tuck", 3, "x12", "Deep Cervical Alignment", "Glide back of head straight backward into wall (make a double chin) for 2s without tilting head up.", ExerciseAnimationType.INCLINE_PUSH_UPS),
                 move("tx_jn_4", "Deep Flexors", "Supine Deep Neck-Flexor Tuck", 3, "00:25", "Deep Neck Flexors", "Lie flat, nod chin 1 cm inward, and hover back of head 1 cm off mat without clenching jaw.", ExerciseAnimationType.ABDOMINAL_CRUNCHES),
                 move("tx_jn_5", "Under-Chin Tone", "Submental Hyoid Neck Lift", 3, "x12", "Hyoid & Suprahyoid", "Keep shoulders down, press tongue firmly to palate, and lengthen front neck smoothly.", ExerciseAnimationType.SEATED_CABLE_ROW),
@@ -397,11 +400,11 @@ object TargetExerciseDirectory {
             goalFocus = PackGoalFocus.STAMINA_CONDITIONING,
             equipmentMode = PackEquipmentMode.NO_EQUIPMENT_HOME,
             exercises = listOf(
-                move("tx_st_1", "Warm-Up", "Low-Impact Step Jacks", 1, "00:35", "Heart & Ankles", "Elevate heart rate smoothly.", ExerciseAnimationType.JUMPING_JACKS),
-                move("tx_st_2", "Cardio Burst", "Crisp Jumping Jacks", 3, "00:45", "Heart & Calves", "Land softly on balls of feet with rhythmic breathing.", ExerciseAnimationType.JUMPING_JACKS),
-                move("tx_st_3", "Leg Engine", "Tempo Bodyweight Squats", 3, "x18", "Legs & Lungs", "Steady non-stop rhythm to build oxygen uptake.", ExerciseAnimationType.BODYWEIGHT_SQUATS),
-                move("tx_st_4", "Core Tempo", "Plank Shoulder Taps", 3, "x20", "Core & Delts", "Control breathing while heart rate is elevated.", ExerciseAnimationType.PLANK_HOLD),
-                move("tx_st_5", "Stride Flow", "Alternating Forward Lunges", 3, "x16", "Lower Endurance", "Smooth alternating steps keeping chest proud.", ExerciseAnimationType.FORWARD_LUNGES),
+                move("tx_st_1", "Warm-Up", "Dynamic Squat Opener", 1, "00:40", "Hips, Knees & Heart", "Smooth controlled half-squats ramping circulation progressively.", ExerciseAnimationType.BODYWEIGHT_SQUATS),
+                move("tx_st_2", "Cardio Burst", "Crisp Jumping Jacks", 3, "00:45", "Heart & Lungs", "Land softly on balls of feet with rhythmic 2-in / 2-out breathing.", ExerciseAnimationType.JUMPING_JACKS),
+                move("tx_st_3", "Leg Engine", "Tempo Bodyweight Squats", 3, "x18", "Legs & Oxygen Uptake", "Steady unbroken squat rhythm building lower-body work capacity.", ExerciseAnimationType.BODYWEIGHT_SQUATS),
+                move("tx_st_4", "Upper Stamina", "Tempo Standard Push-Ups", 3, "x12", "Upper Push & Heart", "Shunt circulation from lower body to upper body with clean pressing.", ExerciseAnimationType.STANDARD_PUSH_UPS),
+                move("tx_st_5", "Stride & Core", "Alternating Forward Lunges", 3, "x16", "Lower Endurance", "Smooth alternating strides keeping chest proud so lungs expand fully.", ExerciseAnimationType.FORWARD_LUNGES),
                 move("tx_st_6", "Cool-Down Stretch", "Spine Cobra Breath Recovery", 1, "00:40", "Heart-Rate Recovery", "Long 6-second exhales to bring pulse down cleanly.", ExerciseAnimationType.COBRA_STRETCH)
             )
         ),
@@ -431,7 +434,7 @@ object TargetExerciseDirectory {
             title = "Spinal Decompression & Tall Posture",
             subtitle = "Uncompress spinal discs, reverse slouch & reclaim full natural height",
             zone = TargetBodyZone.HEAD_VOICE_MOBILITY,
-            expectedResultsTimeline = "7–14 days +1–2 cm reclaimed upright posture (bones stay honest after puberty)",
+            expectedResultsTimeline = "7–14 days upright spinal alignment (reclaims slouched posture; adult bone length does not increase)",
             durationMinutes = 14,
             caloriesKcal = 90,
             goalFocus = PackGoalFocus.MOBILITY_VITALITY,
@@ -447,28 +450,54 @@ object TargetExerciseDirectory {
         )
     )
 
-    fun groupsForZone(zone: TargetBodyZone, sex: BiologicalSex): List<TargetExerciseGroup> {
-        val base = if (zone == TargetBodyZone.ALL) {
+    private val groupsByZoneCache = ConcurrentHashMap<String, List<TargetExerciseGroup>>()
+
+    fun groupsForZone(
+        zone: TargetBodyZone,
+        sex: BiologicalSex,
+        environment: TrainingEnvironment = TrainingEnvironment.GYM
+    ): List<TargetExerciseGroup> {
+        val cacheKey = "${zone.name}_${sex.name}_${environment.name}"
+        groupsByZoneCache[cacheKey]?.let { return it }
+
+        val rawBase = if (zone == TargetBodyZone.ALL) {
             ALL_GROUPS
         } else {
             ALL_GROUPS.filter { it.zone == zone }
         }
-        if (sex == BiologicalSex.FEMALE && zone == TargetBodyZone.ALL) {
+        // Keep Calisthenics Lab accessible in both Home and Gym modes (gym bars & rings are ideal for skills!)
+        val envFiltered = rawBase
+        val adapted = envFiltered.map { grp ->
+            val adaptedWorkout = HomeWorkoutCatalog.adaptWorkoutToEnvironment(
+                workout = grp.toQuickStrikeWorkout(),
+                environment = environment
+            )
+            grp.copy(
+                subtitle = adaptedWorkout.subtitle,
+                equipmentMode = adaptedWorkout.equipmentMode,
+                exercises = adaptedWorkout.exercises
+            )
+        }
+        val sorted = if (sex == BiologicalSex.FEMALE && zone == TargetBodyZone.ALL) {
             val priorityIds = listOf(
                 "target_ex_glutes",
                 "target_ex_waist",
+                "target_ex_legs",
+                "target_ex_arms",
+                "target_ex_back",
+                "target_ex_shoulders",
                 "target_ex_kegel",
-                "target_ex_jaw_neck_tongue",
-                "target_ex_voice_breath",
-                "target_ex_calisthenics",
                 "target_ex_flexibility",
-                "target_ex_arms"
+                "target_ex_calisthenics"
             )
-            return base.sortedBy { grp ->
+            adapted.sortedBy { grp ->
                 val idx = priorityIds.indexOf(grp.id)
-                if (idx >= 0) idx else 50 + base.indexOf(grp)
+                if (idx >= 0) idx else 50 + adapted.indexOf(grp)
             }
+        } else {
+            adapted
         }
-        return base
+        groupsByZoneCache[cacheKey] = sorted
+        return sorted
     }
 }

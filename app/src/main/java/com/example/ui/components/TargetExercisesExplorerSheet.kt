@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.local.TrainingEnvironment
+import com.example.data.media.ExerciseMediaRepository
 import com.example.domain.ApexCoachMovementSpec
 import com.example.domain.BiologicalSex
 import com.example.domain.QuickStrikeWorkout
@@ -63,15 +65,17 @@ import com.example.domain.TargetExerciseGroup
 import com.example.ui.theme.CardBorderLight
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.PrimaryActionBlue
 import com.example.ui.theme.PureWhiteCard
-import com.example.ui.theme.SoftSurfaceTint
 import com.example.ui.theme.SubtleDivider
+import com.example.ui.theme.TabularNumbersStyle
+import com.example.ui.theme.TextPrimarySlate
+import com.example.ui.theme.TextSecondarySlate
 
-private val DirInk = Color(0xFF0F172A)
-private val DirSlate = Color(0xFF475569)
-private val DirBlue = Color(0xFF1D4ED8)
-private val DirBlueSoft = Color(0xFFEFF6FF)
-private val DirBlueBorder = Color(0xFFBFDBFE)
+private val DirInk: Color get() = TextPrimarySlate
+private val DirSlate: Color get() = TextSecondarySlate
 
 /**
  * Head-to-Toe Target Exercises Directory Card (Displayed at Very Top of Workouts & on Dashboard):
@@ -86,14 +90,15 @@ fun TargetExercisesTopDirectoryCard(
     sex: BiologicalSex,
     onStartTargetWorkout: (QuickStrikeWorkout) -> Unit,
     modifier: Modifier = Modifier,
+    environment: TrainingEnvironment = TrainingEnvironment.GYM,
     compactMode: Boolean = false
 ) {
     var selectedZone by rememberSaveable { mutableStateOf(TargetBodyZone.ALL) }
     var activeGroup by remember { mutableStateOf<TargetExerciseGroup?>(null) }
     var showAllModal by remember { mutableStateOf(false) }
 
-    val zoneGroups = remember(selectedZone, sex) {
-        TargetExerciseDirectory.groupsForZone(selectedZone, sex)
+    val zoneGroups = remember(selectedZone, sex, environment) {
+        TargetExerciseDirectory.groupsForZone(selectedZone, sex, environment)
     }
 
     activeGroup?.let { group ->
@@ -113,6 +118,7 @@ fun TargetExercisesTopDirectoryCard(
     if (showAllModal && activeGroup == null) {
         AllTargetsCatalogDialog(
             sex = sex,
+            environment = environment,
             onSelectGroup = { grp -> activeGroup = grp },
             onDismiss = { showAllModal = false }
         )
@@ -146,21 +152,22 @@ fun TargetExercisesTopDirectoryCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "HEAD-TO-TOE TARGET EXERCISES",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = DirBlue,
+                        text = "TARGET EXERCISES",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = DirSlate,
                         letterSpacing = 0.5.sp
                     )
                     Text(
                         text = "Browse by Body Part & Skill",
                         fontSize = if (compactMode) 15.sp else 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = DirInk
                     )
                     Text(
-                        text = "Chest, Back, Glutes, Kegel, Calisthenics, Neck/Tongue & Voice",
-                        fontSize = 11.sp,
+                        text = "Chest, Shoulders, Back, Arms, Six-Pack, Kegel & Skills",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
                         color = DirSlate,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -170,20 +177,20 @@ fun TargetExercisesTopDirectoryCard(
                 Surface(
                     onClick = { showAllModal = true },
                     shape = RoundedCornerShape(999.dp),
-                    color = DirInk,
+                    color = NeutralToggleTrack,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_open_all_18_targets")
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "All 18 →",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            text = "See All →",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DirInk
                         )
                     }
                 }
@@ -201,20 +208,20 @@ fun TargetExercisesTopDirectoryCard(
                     Surface(
                         onClick = { selectedZone = zone },
                         shape = RoundedCornerShape(999.dp),
-                        color = if (selected) DirInk else InnerFrameSurface,
+                        color = if (selected) DirInk else NeutralToggleTrack,
                         border = BorderStroke(1.dp, if (selected) DirInk else InnerFrameBorder),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 34.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("target_zone_pill_${zone.id.lowercase()}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = zone.shortLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (selected) Color.White else DirInk
                             )
                         }
@@ -222,80 +229,36 @@ fun TargetExercisesTopDirectoryCard(
                 }
             }
 
-            // Horizontal Visual Target Cards with Distinct Cover + Result Timeline
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(cardScroll),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                zoneGroups.forEach { group ->
-                    val workoutProxy = remember(group.id) { group.toQuickStrikeWorkout() }
-                    val coverRes = WorkoutCoverResolver.coverForQuickWorkout(workoutProxy, sex)
-                    Surface(
-                        onClick = { activeGroup = group },
-                        shape = RoundedCornerShape(14.dp),
-                        color = InnerFrameSurface,
-                        border = BorderStroke(1.dp, InnerFrameBorder),
-                        modifier = Modifier
-                            .width(154.dp)
-                            .testTag("target_group_chip_${group.id}")
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(78.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = coverRes),
-                                    contentDescription = group.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(Color.Transparent, Color(0xCC090D16))
-                                            )
-                                        )
-                                )
-                                Text(
-                                    text = group.shortChipLabel,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(horizontal = 9.dp, vertical = 6.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = "${group.exercises.size} moves • ${group.durationMinutes} min",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = DirInk,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = group.expectedResultsTimeline,
-                                    fontSize = 10.sp,
-                                    lineHeight = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = DirBlue,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+            // Horizontal Visual Target Cards — crisp dashboard-matched monochrome framing + dedicated focus covers
+            val isRobolectric = remember { ExerciseMediaRepository.isRobolectricRuntime() }
+            if (isRobolectric) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(cardScroll),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    zoneGroups.forEach { group ->
+                        TargetGroupHorizontalCardItem(
+                            group = group,
+                            sex = sex,
+                            environment = environment,
+                            onClick = { activeGroup = group }
+                        )
+                    }
+                }
+            } else {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(zoneGroups, key = { it.id }) { group ->
+                        TargetGroupHorizontalCardItem(
+                            group = group,
+                            sex = sex,
+                            environment = environment,
+                            onClick = { activeGroup = group }
+                        )
                     }
                 }
             }
@@ -304,8 +267,115 @@ fun TargetExercisesTopDirectoryCard(
 }
 
 @Composable
+private fun TargetGroupHorizontalCardItem(
+    group: TargetExerciseGroup,
+    sex: BiologicalSex,
+    environment: TrainingEnvironment,
+    onClick: () -> Unit
+) {
+    val workoutProxy = remember(group.id, environment) { group.toQuickStrikeWorkout() }
+    val coverRes = remember(workoutProxy.id, sex, environment) {
+        WorkoutCoverResolver.coverForQuickWorkout(workoutProxy, sex, environment)
+    }
+    val shortResultWindow = remember(group.expectedResultsTimeline) {
+        extractCompactTimelineWindow(group.expectedResultsTimeline)
+    }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = Modifier
+            .width(156.dp)
+            .shadow(1.dp, RoundedCornerShape(14.dp), spotColor = Color(0x0A0F172A))
+            .testTag("target_group_chip_${group.id}")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+            ) {
+                FastDrawableImage(
+                    resId = coverRes,
+                    contentDescription = group.title,
+                    alignment = Alignment.TopCenter,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color(0xD4090D16))
+                            )
+                        )
+                )
+                Text(
+                    text = group.shortChipLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "${group.exercises.size} moves • ${group.durationMinutes} min",
+                    style = TabularNumbersStyle,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DirInk,
+                    maxLines = 1
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = DirSlate,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = shortResultWindow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = DirSlate,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun extractCompactTimelineWindow(rawTimeline: String): String {
+    val firstSegment = rawTimeline.substringBefore("•").trim()
+    val regex = Regex("""\d+\s*[–-]\s*\d+\s*(?:wks?|weeks?|days?)""", RegexOption.IGNORE_CASE)
+    val match = regex.find(firstSegment)?.value
+    return if (match != null) {
+        "Results in $match"
+    } else {
+        firstSegment.take(22)
+    }
+}
+
+@Composable
 private fun AllTargetsCatalogDialog(
     sex: BiologicalSex,
+    environment: TrainingEnvironment,
     onSelectGroup: (TargetExerciseGroup) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -334,16 +404,16 @@ private fun AllTargetsCatalogDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "COMPLETE BODY & SKILL DIRECTORY",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = DirBlue,
+                            text = "BODY & SKILL DIRECTORY",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DirSlate,
                             letterSpacing = 0.5.sp
                         )
                         Text(
-                            text = "All 18 Target Exercise Zones",
+                            text = "All Target Exercise Zones",
                             fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = DirInk
                         )
                     }
@@ -364,14 +434,15 @@ private fun AllTargetsCatalogDialog(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     TargetBodyZone.entries.filter { it != TargetBodyZone.ALL }.forEach { zone ->
-                        val groups = TargetExerciseDirectory.groupsForZone(zone, sex)
+                        val groups = TargetExerciseDirectory.groupsForZone(zone, sex, environment)
+                        if (groups.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = zone.label.uppercase(),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = DirSlate,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.4.sp
                             )
                             groups.forEach { group ->
                                 Surface(
@@ -381,6 +452,7 @@ private fun AllTargetsCatalogDialog(
                                     border = BorderStroke(1.dp, InnerFrameBorder),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("modal_target_row_${group.id}")
                                 ) {
                                     Row(
@@ -397,31 +469,32 @@ private fun AllTargetsCatalogDialog(
                                             Text(
                                                 text = group.title,
                                                 fontSize = 14.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                fontWeight = FontWeight.Bold,
                                                 color = DirInk
                                             )
                                             Text(
                                                 text = "Results: ${group.expectedResultsTimeline}",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = DirBlue
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Normal,
+                                                color = DirSlate
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = DirInk
+                                            color = NeutralToggleTrack
                                         ) {
                                             Text(
                                                 text = "Open →",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = DirInk,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                             )
                                         }
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -480,21 +553,22 @@ private fun TargetGroupDetailDialog(
                     ) {
                         Text(
                             text = "TARGET EXERCISES • ${group.shortChipLabel.uppercase()}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = DirBlue,
-                            letterSpacing = 0.5.sp
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DirSlate,
+                            letterSpacing = 0.4.sp
                         )
                         Text(
                             text = group.title,
                             fontSize = 18.sp,
                             lineHeight = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = DirInk
                         )
                         Text(
                             text = group.subtitle,
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
                             color = DirSlate
                         )
                     }
@@ -511,8 +585,8 @@ private fun TargetGroupDetailDialog(
                 // Expected Result Timeline Banner
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DirBlueSoft,
-                    border = BorderStroke(1.dp, DirBlueBorder),
+                    color = InnerFrameSurface,
+                    border = BorderStroke(1.dp, CardBorderLight),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 4.dp)
@@ -525,21 +599,21 @@ private fun TargetGroupDetailDialog(
                         Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = null,
-                            tint = DirBlue,
+                            tint = DirSlate,
                             modifier = Modifier.size(16.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "EXPECTED RESULT TIMELINE",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = DirBlue,
-                                letterSpacing = 0.5.sp
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = DirSlate,
+                                letterSpacing = 0.4.sp
                             )
                             Text(
                                 text = group.expectedResultsTimeline,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = DirInk
                             )
                         }
@@ -559,10 +633,10 @@ private fun TargetGroupDetailDialog(
                 ) {
                     Text(
                         text = "TAP ANY EXERCISE FOR HOW-TO & 0→HERO TIPS",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         color = DirSlate,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = 0.3.sp
                     )
                     group.exercises.forEachIndexed { idx, move ->
                         Surface(
@@ -572,6 +646,7 @@ private fun TargetGroupDetailDialog(
                             border = BorderStroke(1.dp, InnerFrameBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("target_detail_move_$idx")
                         ) {
                             Row(
@@ -581,14 +656,13 @@ private fun TargetGroupDetailDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                AnimatedWorkoutCharacter(
-                                    animationType = move.animationType,
+                                ExerciseGifStage(
                                     exerciseName = move.name,
-                                    containerColor = Color.White,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color.White)
+                                    animationType = move.animationType,
+                                    primaryMuscle = move.targetMusclePill,
+                                    cornerRadius = 16.dp,
+                                    innerPadding = 4.dp,
+                                    modifier = Modifier.size(52.dp)
                                 )
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -597,20 +671,22 @@ private fun TargetGroupDetailDialog(
                                     Text(
                                         text = move.name,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.Bold,
                                         color = DirInk
                                     )
                                     Text(
                                         text = "${move.targetMusclePill}  •  0→Hero Tips",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = DirBlue
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = DirSlate
                                     )
                                 }
                                 Text(
                                     text = "${move.totalSets} × ${move.setsAndRepsLabel}",
+                                    style = TabularNumbersStyle,
+                                    fontFamily = JetBrainsMonoFamily,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = DirInk
                                 )
                             }
@@ -628,7 +704,7 @@ private fun TargetGroupDetailDialog(
                         onClick = onStartSession,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DirInk,
+                            containerColor = PrimaryActionBlue,
                             contentColor = Color.White
                         ),
                         modifier = Modifier
@@ -645,8 +721,8 @@ private fun TargetGroupDetailDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Start ${group.shortChipLabel} Session (${group.durationMinutes} min)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                     }

@@ -1,34 +1,51 @@
 package com.example.domain
 
+import java.util.Locale
 import kotlin.math.roundToInt
 
 object UnitFormatter {
     private const val KG_TO_LB = 2.20462f
+    private const val CM_TO_IN = 2.54f
+
+    private fun safeNonNegative(value: Float): Float =
+        if (value.isFinite()) value.coerceAtLeast(0f) else 0f
 
     fun formatWeightRounded(weightKg: Float, useMetric: Boolean): String {
+        val safeKg = safeNonNegative(weightKg)
         return if (useMetric) {
-            "${weightKg.roundToInt()} kg"
+            "${safeKg.roundToInt()} kg"
         } else {
-            "${(weightKg * KG_TO_LB).roundToInt()} lb"
+            "${(safeKg * KG_TO_LB).roundToInt()} lb"
         }
     }
 
     fun formatWeightOneDecimal(weightKg: Float, useMetric: Boolean): String {
+        val safeKg = safeNonNegative(weightKg)
         return if (useMetric) {
-            "${"%.1f".format(weightKg)} kg"
+            String.format(Locale.US, "%.1f kg", safeKg)
         } else {
-            "${"%.1f".format(weightKg * KG_TO_LB)} lb"
+            String.format(Locale.US, "%.1f lb", safeKg * KG_TO_LB)
         }
     }
 
     fun formatHeight(heightCm: Float, useMetric: Boolean): String {
+        val safeCm = safeNonNegative(heightCm)
         return if (useMetric) {
-            "${heightCm.roundToInt()} cm"
+            "${safeCm.roundToInt()} cm"
         } else {
-            val totalInches = (heightCm / 2.54f).roundToInt()
+            val totalInches = (safeCm / CM_TO_IN).roundToInt()
             val feet = totalInches / 12
             val inches = totalInches % 12
             "${feet}'${inches}\""
+        }
+    }
+
+    fun formatWaist(waistCm: Float, useMetric: Boolean): String {
+        val safeCm = safeNonNegative(waistCm)
+        return if (useMetric) {
+            String.format(Locale.US, "%.1f cm", safeCm)
+        } else {
+            String.format(Locale.US, "%.1f in", safeCm / CM_TO_IN)
         }
     }
 }

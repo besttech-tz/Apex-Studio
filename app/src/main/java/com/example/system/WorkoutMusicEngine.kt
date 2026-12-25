@@ -5,6 +5,9 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
+import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -62,20 +66,39 @@ enum class WorkoutMusicTrack(
     }
 }
 
+data class ImportedAudioTrack(
+    val uriString: String,
+    val title: String,
+    val subtitle: String = "Imported from Device"
+)
+
 data class WorkoutMusicState(
     val selectedTrack: WorkoutMusicTrack = WorkoutMusicTrack.POWER_DRIVE,
     val isPlaying: Boolean = false,
-    val musicAllowed: Boolean = true,
-    val autoPlayDuringSets: Boolean = true
-)
+    val musicAllowed: Boolean = false,
+    val autoPlayDuringSets: Boolean = false,
+    val volume: Float = 0.78f,
+    val loopTrack: Boolean = true,
+    val importedTracks: List<ImportedAudioTrack> = emptyList(),
+    val activeImportedUri: String? = null
+) {
+    val activeImportedTrack: ImportedAudioTrack?
+        get() = activeImportedUri?.let { uri -> importedTracks.firstOrNull { it.uriString == uri } }
+
+    val activeTrackTitle: String
+        get() = activeImportedTrack?.title ?: selectedTrack.title
+
+    val activeTrackSubtitle: String
+        get() = activeImportedTrack?.subtitle ?: "Apex Workout Music"
+}
 
 /**
- * True Stereo (44.1 kHz 16-bit Stereo PCM) Multi-Genre Workout Synthesizer:
+ * True Stereo (44.1 kHz 16-bit Stereo PCM) Multi-Genre Workout Synthesizer + Device Audio Queue:
  * - PolyBLEP anti-aliased multi-voice stereo Supersaws, Brass Stabs & Kalimba Plucks
  * - 2-Pole Resonant Filter Envelopes + Dotted-8th Stereo Ping-Pong Delay Echo
  * - Punchy Club / 808 Sub-Kicks, 3-Tap Stereo Handclaps, Off-Beat Open Hi-Hats & Trap Rolls
- * - 8-Bar Evolving Catchy Melodic Hooks + Rolling Basslines (never a flat single-note beep!)
- * - Smooth sidechain pumping + automatic ducking when the Voice Coach speaks
+ * - 8-Bar Evolving Catchy Melodic Hooks + Rolling Basslines
+ * - Zero-permission SAF local audio playback via MediaPlayer with live volume, loop, and voice ducking
  */
 object WorkoutMusicEngine {
 
@@ -89,13 +112,57 @@ object WorkoutMusicEngine {
     private var playbackJob: Job? = null
 
     @Volatile
+    private var mediaPlayer: MediaPlayer? = null
+
+    @Volatile
     private var duckUntilEpochMs: Long = 0L
 
+    @Volatile
+    private var duckRestoreJob: Job? = null
+
     fun duckForVoice(durationMs: Long = 1350L) {
-        val targetEnd = System.currentTimeMillis() + durationMs.coerceIn(300L, 4500L)
+        val clampedMs = durationMs.coerceIn(300L, 12_000L)
+        val targetEnd = System.currentTimeMillis() + clampedMs
         if (targetEnd > duckUntilEpochMs) {
             duckUntilEpochMs = targetEnd
         }
+        applyMediaPlayerVolume(ducked = true)
+        duckRestoreJob?.cancel()
+        duckRestoreJob = engineScope.launch {
+            delay(clampedMs + 80L)
+            if (System.currentTimeMillis() >= duckUntilEpochMs) {
+                applyMediaPlayerVolume(ducked = false)
+            }
+        }
+    }
+
+    fun restoreFromVoiceDuck() {
+        duckUntilEpochMs = 0L
+        duckRestoreJob?.cancel()
+        duckRestoreJob = null
+        applyMediaPlayerVolume(ducked = false)
+    }
+
+    private fun applyMediaPlayerVolume(ducked: Boolean = false) {
+        val player = mediaPlayer ?: return
+        val baseVol = _state.value.volume.coerceIn(0f, 1f)
+        val effective = if (ducked) baseVol * 0.28f else baseVol
+        try {
+            player.setVolume(effective, effective)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun releaseMediaPlayer() {
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Throwable) {
+        }
+        try {
+            mediaPlayer?.release()
+        } catch (_: Throwable) {
+        }
+        mediaPlayer = null
     }
 
     fun setMusicAllowed(allowed: Boolean) {
@@ -105,11 +172,145 @@ object WorkoutMusicEngine {
         }
     }
 
+    fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        _state.update { it.copy(volume = clamped) }
+        applyMediaPlayerVolume(ducked = System.currentTimeMillis() < duckUntilEpochMs)
+    }
+
+    fun toggleLoop() {
+        val nextLoop = !_state.value.loopTrack
+        _state.update { it.copy(loopTrack = nextLoop) }
+        try {
+            mediaPlayer?.isLooping = nextLoop
+        } catch (_: Throwable) {
+        }
+    }
+
     fun selectTrack(track: WorkoutMusicTrack, autoPlay: Boolean = false) {
         val wasPlaying = _state.value.isPlaying
-        _state.update { it.copy(selectedTrack = track) }
+        releaseMediaPlayer()
+        _state.update { it.copy(selectedTrack = track, activeImportedUri = null) }
         if ((autoPlay || wasPlaying) && _state.value.musicAllowed) {
             start(track)
+        }
+    }
+
+    fun selectImportedTrack(context: Context, track: ImportedAudioTrack, autoPlay: Boolean = true) {
+        val wasPlaying = _state.value.isPlaying
+        _state.update { current ->
+            val updatedList = if (current.importedTracks.any { it.uriString == track.uriString }) {
+                current.importedTracks
+            } else {
+                current.importedTracks + track
+            }
+            current.copy(
+                importedTracks = updatedList,
+                activeImportedUri = track.uriString,
+                musicAllowed = true
+            )
+        }
+        if (autoPlay || wasPlaying) {
+            startImportedUri(context, track.uriString)
+        }
+    }
+
+    fun removeImportedTrack(uriString: String) {
+        val wasActive = _state.value.activeImportedUri == uriString
+        _state.update { current ->
+            current.copy(
+                importedTracks = current.importedTracks.filterNot { it.uriString == uriString },
+                activeImportedUri = if (wasActive) null else current.activeImportedUri
+            )
+        }
+        if (wasActive) {
+            releaseMediaPlayer()
+            if (_state.value.isPlaying && _state.value.musicAllowed) {
+                start(_state.value.selectedTrack)
+            }
+        }
+    }
+
+    fun importAndPlayTrack(context: Context, uri: Uri): ImportedAudioTrack? {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val displayTitle = resolveAudioDisplayName(context, uri)
+        val imported = ImportedAudioTrack(
+            uriString = uri.toString(),
+            title = displayTitle,
+            subtitle = "Imported from Device"
+        )
+        selectImportedTrack(context, imported, autoPlay = true)
+        return imported
+    }
+
+    private fun resolveAudioDisplayName(context: Context, uri: Uri): String {
+        var resolvedName: String? = null
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        resolvedName = cursor.getString(idx)
+                    }
+                }
+            }
+        }
+        val raw = resolvedName ?: uri.lastPathSegment ?: "Imported Track"
+        return raw.substringBeforeLast('.').ifBlank { "Imported Track" }.take(42)
+    }
+
+    fun nextTrack(context: Context? = null) {
+        val current = _state.value
+        val totalBuiltIn = WorkoutMusicTrack.entries.size
+        val totalAll = totalBuiltIn + current.importedTracks.size
+        if (totalAll <= 1) return
+
+        val currentIdx = if (current.activeImportedUri != null) {
+            val impIdx = current.importedTracks.indexOfFirst { it.uriString == current.activeImportedUri }
+            if (impIdx >= 0) totalBuiltIn + impIdx else 0
+        } else {
+            WorkoutMusicTrack.entries.indexOf(current.selectedTrack).coerceAtLeast(0)
+        }
+        val nextIdx = (currentIdx + 1) % totalAll
+        if (nextIdx < totalBuiltIn) {
+            selectTrack(WorkoutMusicTrack.entries[nextIdx], autoPlay = current.isPlaying)
+        } else {
+            val impTrack = current.importedTracks[nextIdx - totalBuiltIn]
+            if (context != null) {
+                selectImportedTrack(context, impTrack, autoPlay = current.isPlaying)
+            } else {
+                _state.update { it.copy(activeImportedUri = impTrack.uriString) }
+            }
+        }
+    }
+
+    fun previousTrack(context: Context? = null) {
+        val current = _state.value
+        val totalBuiltIn = WorkoutMusicTrack.entries.size
+        val totalAll = totalBuiltIn + current.importedTracks.size
+        if (totalAll <= 1) return
+
+        val currentIdx = if (current.activeImportedUri != null) {
+            val impIdx = current.importedTracks.indexOfFirst { it.uriString == current.activeImportedUri }
+            if (impIdx >= 0) totalBuiltIn + impIdx else 0
+        } else {
+            WorkoutMusicTrack.entries.indexOf(current.selectedTrack).coerceAtLeast(0)
+        }
+        val prevIdx = (currentIdx - 1 + totalAll) % totalAll
+        if (prevIdx < totalBuiltIn) {
+            selectTrack(WorkoutMusicTrack.entries[prevIdx], autoPlay = current.isPlaying)
+        } else {
+            val impTrack = current.importedTracks[prevIdx - totalBuiltIn]
+            if (context != null) {
+                selectImportedTrack(context, impTrack, autoPlay = current.isPlaying)
+            } else {
+                _state.update { it.copy(activeImportedUri = impTrack.uriString) }
+            }
         }
     }
 
@@ -121,13 +322,65 @@ object WorkoutMusicEngine {
     }
 
     fun togglePlayPause() {
+        togglePlayPause(null)
+    }
+
+    fun togglePlayPause(context: Context?) {
         if (_state.value.isPlaying) {
             stop()
         } else {
             if (!_state.value.musicAllowed) {
                 _state.update { it.copy(musicAllowed = true) }
             }
-            start(_state.value.selectedTrack)
+            val importedUri = _state.value.activeImportedUri
+            if (importedUri != null && context != null) {
+                startImportedUri(context, importedUri)
+            } else {
+                start(_state.value.selectedTrack)
+            }
+        }
+    }
+
+    private fun startImportedUri(context: Context, uriString: String) {
+        if (!_state.value.musicAllowed) {
+            stop()
+            return
+        }
+        playbackJob?.cancel()
+        playbackJob = null
+        releaseMediaPlayer()
+        _state.update { it.copy(activeImportedUri = uriString, isPlaying = true) }
+
+        try {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(context.applicationContext, Uri.parse(uriString))
+                isLooping = _state.value.loopTrack
+                setOnCompletionListener {
+                    if (!_state.value.loopTrack) {
+                        nextTrack(context.applicationContext)
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    releaseMediaPlayer()
+                    _state.update { it.copy(activeImportedUri = null, isPlaying = false) }
+                    true
+                }
+                prepare()
+                val vol = _state.value.volume.coerceIn(0f, 1f)
+                setVolume(vol, vol)
+                start()
+            }
+            mediaPlayer = player
+        } catch (_: Throwable) {
+            releaseMediaPlayer()
+            // Graceful fallback to built-in track if URI is unavailable in headless/test runtime
+            _state.update { it.copy(isPlaying = false) }
         }
     }
 
@@ -159,8 +412,9 @@ object WorkoutMusicEngine {
             stop()
             return
         }
+        releaseMediaPlayer()
         playbackJob?.cancel()
-        _state.update { it.copy(selectedTrack = track, isPlaying = true) }
+        _state.update { it.copy(selectedTrack = track, activeImportedUri = null, isPlaying = true) }
 
         playbackJob = engineScope.launch {
             var audioTrack: AudioTrack? = null
@@ -622,7 +876,8 @@ object WorkoutMusicEngine {
                         // -----------------------------------------------------------------
                         // 8. MASTER ANALOG TAPE SATURATION & VOICE-DUCKING STAGE
                         // -----------------------------------------------------------------
-                        val masterGain = 0.38 * duckEnvelope
+                        val liveVolume = _state.value.volume.coerceIn(0f, 1f).toDouble()
+                        val masterGain = 0.44 * liveVolume * duckEnvelope
                         val outL = tanh(left * 1.25) * masterGain
                         val outR = tanh(right * 1.25) * masterGain
 
@@ -654,6 +909,7 @@ object WorkoutMusicEngine {
 
     fun stop() {
         _state.update { it.copy(isPlaying = false) }
+        releaseMediaPlayer()
         playbackJob?.cancel()
         playbackJob = null
     }

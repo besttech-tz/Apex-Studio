@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +44,11 @@ import com.example.R
 import com.example.domain.BiologicalSex
 import com.example.domain.CurrentBfBracket
 import com.example.domain.GoalBfBracket
+import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.IsApexDarkTheme
+import com.example.ui.theme.PureWhiteCard
+import com.example.ui.theme.TextPrimarySlate
+import com.example.ui.theme.TextSecondarySlate
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -213,7 +220,7 @@ internal object PhysiqueSheetSlicer {
     fun resolveSheetResId(sex: BiologicalSex, isStartingLineup: Boolean): Int {
         return if (sex == BiologicalSex.FEMALE) {
             if (isStartingLineup) {
-                R.drawable.img_female_start_v2_1794487786584
+                R.drawable.img_female_start_v3_1797626285074
             } else {
                 R.drawable.img_female_target_shape_v4_1794909697916
             }
@@ -234,7 +241,8 @@ internal object PhysiqueSheetSlicer {
         val resId = resolveSheetResId(sex, preset.isStartingLineup)
         val expectedCount = if (preset.isStartingLineup) 5 else 4
         val figures = sheetCache.getOrPut(resId) {
-            val isFullStandingFemaleTarget = (resId == R.drawable.img_female_target_shape_v4_1794909697916)
+            val isFullStandingFemaleTarget = (resId == R.drawable.img_female_target_shape_v4_1794909697916 ||
+                resId == R.drawable.img_female_start_v3_1797626285074)
             sliceFiguresFromSheet(
                 context = context,
                 resId = resId,
@@ -258,7 +266,8 @@ internal object PhysiqueSheetSlicer {
         val resId = resolveSheetResId(sex, preset.isStartingLineup)
         val expectedCount = if (preset.isStartingLineup) 5 else 4
         val figures = fullStandingCache.getOrPut(resId) {
-            val isFullStandingFemaleTarget = (resId == R.drawable.img_female_target_shape_v4_1794909697916)
+            val isFullStandingFemaleTarget = (resId == R.drawable.img_female_target_shape_v4_1794909697916 ||
+                resId == R.drawable.img_female_start_v3_1797626285074)
             sliceFiguresFromSheet(
                 context = context,
                 resId = resId,
@@ -428,13 +437,33 @@ fun AnatomicalSilhouetteBadge(
 
     val cardWidth = if (largeShowcase) 104.dp else 94.dp
     val cardHeight = if (largeShowcase) 136.dp else 124.dp
+    val isDark = IsApexDarkTheme
+    // Soften studio white background subtly in Dark Mode so photos sit calmly inside Obsidian cards
+    val studioPlateBg = if (isDark) Color(0xFFE4E8F0) else Color.White
+    val darkSoftenFilter = remember(isDark) {
+        if (!isDark) null else ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    0.90f, 0f, 0f, 0f, 0f,
+                    0f, 0.91f, 0f, 0f, 0f,
+                    0f, 0f, 0.94f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+    }
 
     Box(
         modifier = modifier
             .width(cardWidth)
             .height(cardHeight)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White),
+            .background(studioPlateBg)
+            .border(
+                width = 1.dp,
+                color = if (isSelected) accentColor else CardBorderLight,
+                shape = RoundedCornerShape(12.dp)
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (figureBitmap != null) {
@@ -442,6 +471,7 @@ fun AnatomicalSilhouetteBadge(
                 bitmap = figureBitmap,
                 contentDescription = preset.badgeFor(sex),
                 contentScale = ContentScale.Fit,
+                colorFilter = darkSoftenFilter,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(4.dp)
@@ -482,37 +512,54 @@ fun TransformationSilhouetteComparisonBanner(
 
     val portraitWidth = if (compactMode) 104.dp else 118.dp
     val portraitHeight = if (compactMode) 132.dp else 148.dp
+    val isDark = IsApexDarkTheme
+    val studioPlateBg = if (isDark) Color(0xFFE4E8F0) else Color.White
+    val darkSoftenFilter = remember(isDark) {
+        if (!isDark) null else ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    0.90f, 0f, 0f, 0f, 0f,
+                    0f, 0.91f, 0f, 0f, 0f,
+                    0f, 0f, 0.94f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+    }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = PureWhiteCard,
+        border = if (isDark) BorderStroke(1.dp, CardBorderLight) else null,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 8.dp, horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             // NOW
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = "NOW",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF64748B),
-                    letterSpacing = 0.6.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondarySlate,
+                    letterSpacing = 0.5.sp
                 )
                 Box(
                     modifier = Modifier
                         .width(portraitWidth)
                         .height(portraitHeight)
-                        .background(Color.White),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(studioPlateBg)
+                        .border(1.dp, CardBorderLight, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (startBitmap != null) {
@@ -520,8 +567,10 @@ fun TransformationSilhouetteComparisonBanner(
                             bitmap = startBitmap,
                             contentDescription = "Current Body",
                             contentScale = ContentScale.Fit,
+                            colorFilter = darkSoftenFilter,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(4.dp)
                                 .graphicsLayer(
                                     scaleX = startPreset.horizontalScale,
                                     scaleY = startPreset.verticalScale
@@ -532,8 +581,8 @@ fun TransformationSilhouetteComparisonBanner(
                 Text(
                     text = startTitleOverride ?: startPreset.badgeFor(sex),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF475569),
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondarySlate,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -544,28 +593,30 @@ fun TransformationSilhouetteComparisonBanner(
                 text = "→",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF94A3B8),
+                color = TextSecondarySlate,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
 
             // GOAL
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = "GOAL",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    letterSpacing = 0.6.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimarySlate,
+                    letterSpacing = 0.5.sp
                 )
                 Box(
                     modifier = Modifier
                         .width(portraitWidth)
                         .height(portraitHeight)
-                        .background(Color.White),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(studioPlateBg)
+                        .border(1.dp, CardBorderLight, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (goalBitmap != null) {
@@ -573,8 +624,10 @@ fun TransformationSilhouetteComparisonBanner(
                             bitmap = goalBitmap,
                             contentDescription = "Target Body",
                             contentScale = ContentScale.Fit,
+                            colorFilter = darkSoftenFilter,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(4.dp)
                                 .graphicsLayer(
                                     scaleX = goalPreset.horizontalScale,
                                     scaleY = goalPreset.verticalScale
@@ -586,7 +639,7 @@ fun TransformationSilhouetteComparisonBanner(
                     text = goalTitleOverride ?: goalPreset.badgeFor(sex),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = TextPrimarySlate,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center

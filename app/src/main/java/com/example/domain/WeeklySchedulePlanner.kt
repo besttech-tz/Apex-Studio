@@ -262,32 +262,32 @@ object WeeklySchedulePlanner {
     }
 
     /**
-     * Computes consecutive active streak days. Scheduled rest days between completed workouts
-     * protect the streak rather than breaking it.
+     * Computes consecutive active streak days. Scheduled rest days and streak-freeze protected dates
+     * bridge an active streak without breaking it (and without falsely counting as completed workouts).
      */
     fun computeStreakDays(
         completedDatesIso: Set<String>,
         restDaysIso: Set<Int> = emptySet(),
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        protectedDatesIso: Set<String> = emptySet()
     ): Int {
         if (completedDatesIso.isEmpty()) return 0
-        var cursor: LocalDate = when {
-            today.toString() in completedDatesIso -> today
-            today.minusDays(1).toString() in completedDatesIso -> today.minusDays(1)
-            today.dayOfWeek.value in restDaysIso && today.minusDays(1).toString() in completedDatesIso -> today.minusDays(1)
-            else -> return 0
-        }
-        var streak = 0
+
+        var streak = if (today.toString() in completedDatesIso) 1 else 0
+        var cursor: LocalDate = today.minusDays(1)
         var safety = 0
+
         while (safety < 366) {
             safety += 1
             val isoStr = cursor.toString()
             if (isoStr in completedDatesIso) {
                 streak += 1
                 cursor = cursor.minusDays(1)
-            } else if (cursor.dayOfWeek.value in restDaysIso && cursor.minusDays(1).toString() in completedDatesIso) {
+            } else if (cursor.dayOfWeek.value in restDaysIso || isoStr in protectedDatesIso) {
+                // Scheduled rest day or active Streak Freeze bridges the streak without inflating it
                 cursor = cursor.minusDays(1)
             } else {
+                // Missed scheduled training day breaks the streak
                 break
             }
         }
@@ -440,7 +440,7 @@ object WeeklySchedulePlanner {
             "kegel" in lower || ("pelvic" in lower && "tilt" !in lower) ->
                 "Strengthens discreet pelvic-floor muscles for core control, bladder support & stamina"
             "dead hang" in lower || "doorway reach" in lower ->
-                "Decompresses your spine to stand taller & builds iron grip for pull-ups"
+                "Builds grip endurance and gently unloads spinal compression for upright posture"
             "farmer" in lower ->
                 "Builds crushing hand grip, strong traps & upright core posture"
             "knuckle" in lower ->
@@ -513,16 +513,16 @@ object WeeklySchedulePlanner {
                 "Strengthens lower legs & ankles for balance and athletic spring"
             "squat" in lower || "leg press" in lower || "leg extension" in lower ->
                 if (isFatBurnContext) {
-                    "Fires your largest leg & glute muscles to burn 3× more calories & melt belly fat faster"
+                    "Recruits your largest leg & glute muscles for high energy output while preserving lean lower-body strength during fat loss"
                 } else {
                     "Builds strong thighs, firm glutes & full-body lower power"
                 }
             "vacuum" in lower ->
                 "Trains your deep inner corset muscle to pull your waistline naturally flatter"
             "reverse crunch" in lower || "leg raise" in lower || "knee raise" in lower || "deadbug" in lower ->
-                "Directly flattens stubborn lower belly & strengthens lower abs"
+                "Strengthens lower abs and pelvic control (visible belly flattening pairs core work with a calorie deficit)"
             "shoulder tap" in lower ->
-                "Tightens waist & obliques while keeping heart rate in the fat-burn zone"
+                "Tightens waist & obliques while keeping heart rate elevated for steady conditioning"
             "plank" in lower || "hollow" in lower || "l-sit" in lower ->
                 "Tightens your entire core wall & protects your lower back"
             "crunch" in lower ->
@@ -541,31 +541,33 @@ object WeeklySchedulePlanner {
     fun plainWhyWorkoutWorks(workoutTitle: String): String? {
         val lower = workoutTitle.lowercase()
         return when {
-            "belly" in lower || "metabolic" in lower || ("slim" in lower && "circuit" in lower) || "zero-jump" in lower ->
-                "Why legs + upper + abs? Crunches alone don't burn belly fat — working large leg & back muscles burns 3× more calories while core moves flatten your waist."
-            "stage 1" in lower && "calisthenics" in lower ->
-                "Stage 1 Beginner Calisthenics: Masters hollow push-ups, assisted bar pulls, deep squats & planks—the foundation for every advanced skill."
-            "stage 2" in lower && "calisthenics" in lower ->
-                "Stage 2 Intermediate Calisthenics: Unlocks strict pull-ups, parallel bar dips, hanging leg raises & wall handstand control."
-            "stage 3" in lower && "calisthenics" in lower ->
-                "Stage 3 Advanced Calisthenics: Builds explosive bar muscle-up power, handstand walking weight shifts & horizontal front-lever tension."
-            "stage 4" in lower && "calisthenics" in lower ->
+            "stage 1" in lower ->
+                "Stage 1 Beginner Calisthenics: Builds hollow push-ups, assisted bar pulls, deep squats & strict plank tension—the true foundation for every skill."
+            "stage 2" in lower ->
+                "Stage 2 Intermediate Calisthenics: Combines parallel bar dips, archer/decline push-ups, chest-to-bar rows, wall handstand holds, hanging raises & single-leg squats."
+            "stage 3" in lower ->
+                "Stage 3 Advanced Calisthenics: Forges explosive bar muscle-up power, straight-bar dips, handstand shoulder shifts & horizontal tuck front-lever rows."
+            "stage 4" in lower ->
                 "Stage 4 Elite Calisthenics: Peak gymnastics & street-workout mastery—parallettes planche, human-flag side lever, straight-leg L-sit & pistol squats."
-            "28-day" in lower && ("planche" in lower || "calisthenics" in lower) ->
-                "4-Week Progressive Skill Blueprint: Advances week-by-week from Stage 1 foundation to Handstand, Muscle-Up, Front Lever, Planche & Human Flag."
+            "street-bar" in lower || "street-workout" in lower ->
+                "Freestyle Street-Bar Calisthenics: Combines explosive bodyweight pulls, bar dips, rotational core levers & single-leg balance for total bar mastery."
+            "28-day" in lower && ("planche" in lower || "calisthenics" in lower || "freestyle" in lower) ->
+                "4-Week Progressive Calisthenics Blueprint: Advances week-by-week from clean bar power to levers, handstand control & freestyle skills."
             "handstand" in lower && "l-sit" in lower ->
-                "Pairs overhead handstand stacking with parallettes L-sit compression & pistol balance for total bodyweight control."
+                "Pairs overhead handstand stacking with parallettes L-sit compression & planche leans for total bodyweight balance."
             "calisthenics" in lower ->
                 "True Calisthenics: Uses bodyweight leverage & gravity to build real relative strength, skill control, balance & coordination."
+            "belly" in lower || "metabolic" in lower || ("slim" in lower && "circuit" in lower) || "zero-jump" in lower || "burnout" in lower || "waist shred" in lower ->
+                "Why legs + upper + abs? Crunches alone don't spot-reduce belly fat — compound leg & back work drives total calorie expenditure while core training strengthens your midsection."
             "flexibility" in lower || "stretching" in lower ->
                 "Releases tight neck, shoulders, spine, hips & hamstrings in one smooth flow so your body feels loose, flexible & pain-free."
             "height" in lower || "taller" in lower ->
-                "Decompresses spinal discs, opens slouched shoulders & aligns hip tilt so you reclaim your full natural standing height."
+                "Decompresses spinal discs, opens slouched shoulders & aligns hip tilt so you reclaim upright posture (does not lengthen adult bones)."
             "kegel" in lower || "pelvic" in lower ->
                 "Pairs discreet pelvic-floor squeezes with full breath release & glute support for real core and pelvic vitality."
             "hips" in lower || "booty" in lower || "glute" in lower || "hourglass" in lower ->
                 "Targets all 3 glute & outer-hip angles (thrust, side-abduction & hinge) to lift and shape curves without bulking your waist."
-            "pull-up" in lower ->
+            "zero-to-pull-up" in lower || ("pull-up" in lower && "grip" in lower) ->
                 "Builds grip hang, shoulder-blade pull & back strength step-by-step so anyone can progress from 0 to strict pull-ups."
             "stamina" in lower ->
                 "Keeps large muscle groups moving with short rests to expand heart-lung endurance and all-day energy."

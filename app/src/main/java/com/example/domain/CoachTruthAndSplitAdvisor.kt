@@ -90,7 +90,7 @@ object CoachTruthAndSplitAdvisor {
             id = "truth_nutrition_math",
             badge = "REALITY #5 • FOOD & PROTEIN",
             headline = "4 Minutes of Liquid Sugar Cancels 45 Minutes of Lifting",
-            realityBody = "One large sugary soda and fried snack adds 650+ calories with zero muscle repair. Without hitting your daily protein floor, a calorie deficit forces your body to burn muscle tissue and stay 'skinny-fat'.",
+            realityBody = "One large sugary soda and fried snack adds 650+ calories with almost no protein. Adequate daily protein is essential in a calorie deficit to protect lean muscle tissue while you lose fat.",
             actionRule = "Hit your protein gram target daily and keep liquid calories at zero."
         ),
         CoachRealityTruth(

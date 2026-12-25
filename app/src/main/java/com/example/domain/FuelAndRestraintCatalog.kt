@@ -10,7 +10,7 @@ enum class SupplementPreference(
     WITH_SUPPLEMENTS(
         id = "WITH_SUPPLEMENTS",
         label = "Food + Whey / Creatine",
-        shortNote = "Easiest path to hit 180g–210g protein without overeating calories"
+        shortNote = "Easiest path to hit your daily protein target without excess calories"
     ),
     WHOLE_FOODS_ONLY(
         id = "WHOLE_FOODS_ONLY",
@@ -216,7 +216,7 @@ object FuelAndRestraintCatalog {
             fatLossDaysWiped = 1.15f,
             extraStepsToBurn = 11200,
             nonStopCardioMinutes = 54,
-            brutalTruth = "Spikes blood sugar in 12 minutes, crashes your energy, and feeds belly fat while giving your muscles 0g usable protein.",
+            brutalTruth = "Packs 510+ rapid-digesting calories with zero meaningful protein, pushing you past your calorie target and leaving you hungry again soon.",
             instantHighProteinSwap = "1 Scoop Chocolate Whey blended with ice OR 250g cold Greek Yogurt + 1 tsp cocoa & berries.",
             swapProteinGrams = 25
         ),
@@ -229,7 +229,7 @@ object FuelAndRestraintCatalog {
             fatLossDaysWiped = 0.6f,
             extraStepsToBurn = 5800,
             nonStopCardioMinutes = 28,
-            brutalTruth = "Liquid sugar does not register fullness in your brain—you drink 62g pure sugar and stay just as hungry 15 minutes later.",
+            brutalTruth = "Liquid sugar triggers very weak fullness signals—you drink 260 empty calories and stay just as hungry soon after.",
             instantHighProteinSwap = "500ml ice-cold sparkling water + squeeze of lime/lemon or zero-calorie electrolyte water.",
             swapProteinGrams = 0
         ),
@@ -242,7 +242,7 @@ object FuelAndRestraintCatalog {
             fatLossDaysWiped = 1.3f,
             extraStepsToBurn = 12600,
             nonStopCardioMinutes = 62,
-            brutalTruth = "Refined flour + seed oils are engineered so your brain never gets a 'stop eating' signal—erasing 1.3 days of strict discipline in 5 minutes.",
+            brutalTruth = "Hyper-palatable refined carbs and added fats pack dense calories with minimal fiber or protein, making overeating effortless.",
             instantHighProteinSwap = "3 boiled eggs with salt & pepper OR 1 apple + 200g Cottage Cheese.",
             swapProteinGrams = 22
         ),
@@ -271,19 +271,19 @@ object FuelAndRestraintCatalog {
         direction: MetabolicDirection,
         supplementPref: SupplementPreference
     ): List<ProposedMealSlot> {
-        val safeProtein = targetProteinGrams.coerceIn(110, 260)
+        val safeProtein = targetProteinGrams.coerceIn(85, 260)
 
         // Distribute protein cleanly across 4 daily anchors so every meal builds muscle synthesis:
         // Breakfast 22%, Lunch 30%, Post-Workout/Snack 23%, Dinner 25%
         val p1 = (safeProtein * 0.22f).roundToInt()
         val p2 = (safeProtein * 0.30f).roundToInt()
         val p3 = (safeProtein * 0.23f).roundToInt()
-        val p4 = (safeProtein - p1 - p2 - p3).coerceAtLeast(25)
+        val p4 = (safeProtein - p1 - p2 - p3).coerceAtLeast(18)
 
         val k1 = (targetCaloriesKcal * 0.24f).roundToInt()
         val k2 = (targetCaloriesKcal * 0.31f).roundToInt()
         val k3 = (targetCaloriesKcal * 0.18f).roundToInt()
-        val k4 = (targetCaloriesKcal - k1 - k2 - k3).coerceAtLeast(350)
+        val k4 = (targetCaloriesKcal - k1 - k2 - k3).coerceAtLeast(250)
 
         val carbSideLunch = when (direction) {
             MetabolicDirection.GAIN_LEAN_MASS -> "280g cooked jasmine rice + 1 tbsp olive oil"
@@ -297,21 +297,31 @@ object FuelAndRestraintCatalog {
             MetabolicDirection.CUT_FAT -> "Large roasted vegetable bowl + 120g potatoes"
         }
 
-        val chickenGramsLunch = ((p2 / 31.0f) * 100f).roundToInt().coerceIn(120, 280)
-        val beefOrFishGramsDinner = ((p4 / 28.0f) * 100f).roundToInt().coerceIn(130, 260)
+        val chickenGramsLunch = ((p2 / 31.0f) * 100f).roundToInt().coerceIn(85, 280)
+        val beefOrFishGramsDinner = ((p4 / 28.0f) * 100f).roundToInt().coerceIn(85, 260)
 
         val breakfastDesc = if (direction == MetabolicDirection.GAIN_LEAN_MASS) {
             "4 whole eggs + 150ml egg whites + 80g oats & banana"
+        } else if (p1 < 25) {
+            "2 whole eggs + 150g 0% Greek Yogurt (or 3 boiled eggs + greens)"
         } else {
             "3 whole eggs + 200ml liquid egg whites (or 250g 0% Greek Yogurt + 2 eggs)"
         }
 
         val postWorkoutDesc = if (supplementPref == SupplementPreference.WITH_SUPPLEMENTS) {
-            val scoops = if (p3 >= 44) "2 scoops Whey Isolate" else "1.5 scoops Whey Isolate"
+            val scoops = when {
+                p3 >= 44 -> "2 scoops Whey Isolate"
+                p3 >= 30 -> "1.5 scoops Whey Isolate"
+                else -> "1 scoop Whey Isolate"
+            }
             val fruitAdd = if (direction == MetabolicDirection.GAIN_LEAN_MASS) " + 1 banana & 5g Creatine" else " in ice water + 5g Creatine"
             "$scoops$fruitAdd"
         } else {
-            val tunaCans = if (p3 >= 42) "1.5 cans drained Tuna" else "1 can drained Tuna"
+            val tunaCans = when {
+                p3 >= 42 -> "1.5 cans drained Tuna"
+                p3 >= 28 -> "1 can drained Tuna"
+                else -> "1 small can drained Tuna"
+            }
             "$tunaCans + 150g low-fat Cottage Cheese or Greek Yogurt"
         }
 
@@ -382,7 +392,7 @@ object FuelAndRestraintCatalog {
                             "You chose to build mass and widen your frame. If you undereat protein today, lifting only breaks tissue down without rebuilding it. Eat your next anchor meal now."
                     MetabolicDirection.CUT_FAT ->
                         "HUNGER GUARD ALERT (${remainingProtein}g PROTEIN LEFT)" to
-                            "90% of night candy & junk binges happen because you undereat protein during the day. Hit ${targetProtein / 2}g+ before late afternoon to kill sugar cravings."
+                            "Most late-night sugar cravings hit when you under-eat protein and fiber earlier in the day. Hit ${targetProtein / 2}g+ before late afternoon to stay full."
                     MetabolicDirection.BODY_RECOMP ->
                         "RECOMP TRUTH (${remainingProtein}g PROTEIN LEFT)" to
                             "To shrink a soft stomach while widening narrow shoulders, protein is non-negotiable. Open the Food Table below and log your next real meal."

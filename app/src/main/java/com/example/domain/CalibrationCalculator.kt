@@ -40,6 +40,8 @@ data class HonestTimelineEstimate(
     val maxWeeks: Int,
     val weeksRangeLabel: String,
     val monthsRangeLabel: String,
+    val firstVisibleRangeLabel: String = "Weeks 3–5",
+    val midpointRangeLabel: String = "Months 2–3",
     val firstVisibleMilestone: String,
     val monthThreeFourCheckpoint: String = "",
     val honestTruthHeadline: String,
@@ -104,11 +106,16 @@ data class StagnationAuditResult(
 
 object CalibrationCalculator {
 
-    private const val REALISTIC_WEEKLY_FAT_LOSS_KG = 0.5f
-    private const val REALISTIC_WEEKLY_LEAN_GAIN_KG = 0.28f
     private const val WEEKS_PER_MONTH = 4.333f
-    private const val ACTIVITY_MULTIPLIER_TACTICAL = 1.48f
     private const val STAGNATION_CUT_KCAL = 150
+    private const val STAGNATION_BULK_NUDGE_KCAL = 150
+
+    private fun activityMultiplierForDays(daysPerWeek: Int): Float = when (daysPerWeek.coerceIn(3, 6)) {
+        3 -> 1.42f
+        4 -> 1.48f
+        5 -> 1.55f
+        else -> 1.62f
+    }
 
     /**
      * Estimates internal biological weight (kg) and height (cm) when a user skips exact
@@ -151,7 +158,8 @@ object CalibrationCalculator {
         ageTier: AgeTier = AgeTier.UNDER_30,
         weightKg: Float? = null,
         heightCm: Float? = null,
-        measurementsKnown: Boolean = false
+        measurementsKnown: Boolean = false,
+        biologicalSex: BiologicalSex = BiologicalSex.MALE
     ): HonestTimelineEstimate {
         val basePairWeeks: Pair<Int, Int> = when (startingShapeId) {
             "shape_1_high_bf", "shape_6_very_obese" -> when (goalCardId) {
@@ -159,7 +167,8 @@ object CalibrationCalculator {
                 "goal_5_recomp" -> 36 to 50
                 "goal_2_vtaper" -> 38 to 52
                 "goal_3_athletic" -> 42 to 58
-                "goal_4_power_mass" -> 32 to 46
+                // Obese -> Mass requires Phase 1 fat reduction BEFORE Phase 2 mass build
+                "goal_4_power_mass" -> 40 to 56
                 else -> 36 to 50
             }
             "shape_7_short_stocky" -> when (goalCardId) {
@@ -167,7 +176,7 @@ object CalibrationCalculator {
                 "goal_5_recomp" -> 20 to 28
                 "goal_2_vtaper" -> 24 to 34
                 "goal_3_athletic" -> 28 to 38
-                "goal_4_power_mass" -> 20 to 28
+                "goal_4_power_mass" -> 24 to 34
                 else -> 20 to 28
             }
             "shape_2_soft_midsection" -> when (goalCardId) {
@@ -175,7 +184,7 @@ object CalibrationCalculator {
                 "goal_5_recomp" -> 22 to 30
                 "goal_2_vtaper" -> 24 to 34
                 "goal_3_athletic" -> 26 to 38
-                "goal_4_power_mass" -> 18 to 26
+                "goal_4_power_mass" -> 24 to 34
                 else -> 20 to 28
             }
             "shape_3_skinny_fat" -> when (goalCardId) {
@@ -220,8 +229,8 @@ object CalibrationCalculator {
         val bmiExtraWeeks = if (measurementsKnown && weightKg != null && heightCm != null) {
             val hM = (heightCm / 100f).coerceAtLeast(1.3f)
             val bmi = weightKg / (hM * hM)
-            if (bmi >= 36f && goalCardId != "goal_4_power_mass") {
-                ((bmi - 34f) * 1.6f).roundToInt().coerceIn(0, 16)
+            if (bmi >= 36f) {
+                ((bmi - 34f) * 1.6f).roundToInt().coerceIn(0, 20)
             } else {
                 0
             }
@@ -247,58 +256,114 @@ object CalibrationCalculator {
 
         val weeksRange = "$minW–$maxW Weeks"
 
+        // Pair-specific First Visible Change window (when mirror / clothes / measurements visibly change)
+        val baseFirstVisibleWeeks: Pair<Int, Int> = when (startingShapeId) {
+            "shape_1_high_bf", "shape_6_very_obese" -> when (goalCardId) {
+                "goal_3_athletic" -> 6 to 8
+                else -> 5 to 7
+            }
+            "shape_2_soft_midsection", "shape_7_short_stocky" -> when (goalCardId) {
+                "goal_3_athletic", "goal_2_vtaper" -> 4 to 6
+                else -> 4 to 5
+            }
+            "shape_5_underweight" -> when (goalCardId) {
+                "goal_4_power_mass" -> 5 to 7
+                "goal_2_vtaper", "goal_3_athletic" -> 4 to 6
+                else -> 3 to 4
+            }
+            "shape_4_average_untrained" -> when (goalCardId) {
+                "goal_4_power_mass" -> 4 to 6
+                "goal_1_fat_loss" -> 2 to 4
+                else -> 3 to 5
+            }
+            else -> when (goalCardId) { // shape_3_skinny_fat
+                "goal_4_power_mass" -> 5 to 6
+                "goal_2_vtaper", "goal_3_athletic" -> 4 to 5
+                else -> 3 to 4
+            }
+        }
+        val firstVisExtra = (if (daysPerWeek <= 3) 1 else 0) + (if (ageTier == AgeTier.AGE_45_PLUS) 1 else 0)
+        val firstVisMinW = (baseFirstVisibleWeeks.first + firstVisExtra).coerceAtLeast(2)
+        val firstVisMaxW = (baseFirstVisibleWeeks.second + firstVisExtra).coerceAtLeast(firstVisMinW + 1)
+        val firstVisibleRangeLabel = "Weeks $firstVisMinW–$firstVisMaxW"
+
+        // Dynamic Midpoint Checkpoint between First Visible and Full Goal
+        val midMinWeeks = ((minW * 0.5f).roundToInt()).coerceAtLeast(firstVisMaxW + 1)
+        val midMaxWeeks = ((maxW * 0.52f).roundToInt()).coerceAtLeast(midMinWeeks + 2)
+        val midpointRangeLabel = if (midMinWeeks >= 10) {
+            val mm1 = (midMinWeeks / WEEKS_PER_MONTH).roundToInt().coerceAtLeast(2)
+            val mm2 = (midMaxWeeks / WEEKS_PER_MONTH).roundToInt().coerceAtLeast(mm1 + 1)
+            "Months $mm1–$mm2"
+        } else {
+            "Weeks $midMinWeeks–$midMaxWeeks"
+        }
+
+        val isFemale = biologicalSex == BiologicalSex.FEMALE
         val month34Checkpoint = when {
             startingShapeId in setOf("shape_1_high_bf", "shape_6_very_obese") ->
-                "Months 3–4 Checkpoint: –8 to 12 kg fat lost & 1–2 waist sizes down (major visible progress, while full slim goal takes $monthsRange)."
+                "$midpointRangeLabel Midpoint: –8 to 14 kg fat lost & 1–2 waist sizes down (clear visual shift, while full goal takes $monthsRange)."
             startingShapeId in setOf("shape_2_soft_midsection", "shape_7_short_stocky") ->
-                "Months 3–4 Checkpoint: –6 to 9 kg belly fat stripped, visibly flatter stomach & stronger muscle lines."
-            goalCardId == "goal_4_power_mass" ->
-                "Months 3–4 Checkpoint: +2.5 to 3.5 kg new lean muscle across shoulders, chest/glutes & arms."
+                "$midpointRangeLabel Midpoint: –5 to 9 kg belly fat stripped, visibly flatter stomach & stronger muscle lines."
+            goalCardId == "goal_4_power_mass" -> if (isFemale) {
+                "$midpointRangeLabel Midpoint: +1.5 to 2.5 kg lean glute, leg & back muscle with firmer hourglass curves."
+            } else {
+                "$midpointRangeLabel Midpoint: +2.5 to 4 kg new lean muscle across shoulders, chest & back."
+            }
+            goalCardId == "goal_3_athletic" ->
+                "$midpointRangeLabel Midpoint: Noticeably tighter waistline, upper-ab shadow & crisp athletic endurance."
             else ->
-                "Months 3–4 Checkpoint: Crisp waist definition, tall posture & full athletic conditioning."
+                "$midpointRangeLabel Midpoint: Visibly trimmer waist, taller posture & noticeable muscle definition."
         }
 
         val (headline, truthBody, firstMilestone) = when {
             startingShapeId == "shape_5_underweight" && goalCardId == "goal_1_fat_loss" -> Triple(
-                "Honest Truth: You Need Muscle Tone, Not Weight Loss ($monthsRange)",
-                "Your frame is already very lean. Cutting calories will only make you tired and stringy. We keep calories steady and protein high so your waist stays flat while building firm muscle.",
-                "Weeks 3–4: Noticeable strength & fuller posture"
+                "Honest Truth: Build Firm Tone, Not Weight Loss ($monthsRange)",
+                "Your frame is already very lean. Cutting calories will only leave you flat and fatigued, so your calories stay at maintenance while strength training builds firm tone. First visual firmness shows in $firstVisibleRangeLabel, and full balanced tone arrives in $monthsRange.",
+                "$firstVisibleRangeLabel: Stronger posture, denser core & firmer athletic lines"
             )
 
             startingShapeId in setOf("shape_1_high_bf", "shape_6_very_obese") -> Triple(
-                "No Sugarcoating: Full Goal Takes $monthsRange ($weeksRange)",
-                "Going from Very Obese to truly slim safely happens at 0.6–0.9 kg per week so your skin, joints, and muscle stay healthy. You will NOT finish in 3–4 months—by Month 4 you'll drop 8–12 kg, and full transformation arrives in $monthsRange.",
-                "Weeks 3–4: Lighter joints, higher stamina & first 2–3 kg waist drop"
+                "No Sugarcoating: First Visible Shift $firstVisibleRangeLabel • Full Goal $monthsRange",
+                "Transforming safely from higher body fat runs at 0.5–0.8 kg/week so joints, skin, and lean muscle stay healthy. Expect your first real visual & clothing shift in $firstVisibleRangeLabel, major progress at $midpointRangeLabel, and your full target in $monthsRange ($weeksRange).",
+                "$firstVisibleRangeLabel: Lighter joints, higher stamina & first 3–5 kg waist drop"
             )
 
             startingShapeId == "shape_7_short_stocky" -> Triple(
-                "Honest Timeline: $monthsRange ($weeksRange)",
-                "On a shorter or compact frame, every 2–3 kg of belly fat lost shows visibly fast, though daily calorie margin is tighter. Expect tighter shirts and waist drop within 4 weeks, and full change in $monthsRange.",
-                "Weeks 3–4: Flatter upper stomach & noticeably tighter fit"
+                "Honest Compact-Frame Timeline: $firstVisibleRangeLabel to $monthsRange",
+                "On a shorter/compact frame, every 2–3 kg of fat loss shows visibly quickly, though calorie margins are tighter. First mirror & shirt-fit shift shows in $firstVisibleRangeLabel; full goal takes $monthsRange ($weeksRange).",
+                "$firstVisibleRangeLabel: Flatter upper stomach & noticeably looser waist fit"
             )
 
             startingShapeId == "shape_2_soft_midsection" -> Triple(
-                "Honest Fat-Loss Timeline: $monthsRange ($weeksRange)",
-                "Losing a full round belly without rebound starvation takes steady 0.5–0.8 kg/week progress. Expect visible waist reduction by Week 4, major shirt-size change at Month 3, and full lean finish in $monthsRange.",
-                "Weeks 3–4: Reduced stomach bloat, looser belt notch & stronger lifts"
+                "Honest Fat-Loss Timeline: First Shift $firstVisibleRangeLabel • Full Goal $monthsRange",
+                "Stripping a round belly without crash-diet rebound runs at 0.5–0.7 kg/week. First visible waist reduction appears in $firstVisibleRangeLabel, major silhouette change at $midpointRangeLabel, and full lean finish in $monthsRange.",
+                "$firstVisibleRangeLabel: Reduced belly bloat, tighter belt notch & stronger lifts"
             )
 
-            goalCardId == "goal_4_power_mass" -> Triple(
-                "Honest Muscle Timeline: $monthsRange ($weeksRange)",
-                "Natural muscle tissue grows at roughly 0.7–1.0 kg per month with progressive lifting and daily protein. Strength jumps fast in the first 3 weeks; thick visual size takes $monthsRange.",
-                "Weeks 3–4: +15–25% lifting strength & fuller shoulders/arms"
-            )
+            goalCardId == "goal_4_power_mass" -> if (isFemale) {
+                Triple(
+                    "Honest Curve & Muscle Timeline: First Shift $firstVisibleRangeLabel • Full Shape $monthsRange",
+                    "Natural female lean muscle grows at ~0.35–0.55 kg/month with progressive overload and daily protein. Strength jumps fast early on; first visible lift & firmness arrive in $firstVisibleRangeLabel and fuller hourglass curves take $monthsRange.",
+                    "$firstVisibleRangeLabel: +15–20% lifting strength & firmer glute/posture lines"
+                )
+            } else {
+                Triple(
+                    "Honest Muscle Timeline: First Shift $firstVisibleRangeLabel • Full Size $monthsRange",
+                    "Natural male lean muscle grows at ~0.6–0.9 kg/month for novices with progressive overload and daily protein. Strength jumps fast early on; first visible fullness arrives in $firstVisibleRangeLabel and thick athletic mass takes $monthsRange.",
+                    "$firstVisibleRangeLabel: +15–25% lifting strength & fuller shoulders/arms"
+                )
+            }
 
             goalCardId == "goal_3_athletic" -> Triple(
-                "Honest Lean & Abs Timeline: $monthsRange ($weeksRange)",
-                "Visible abs require stripping lower-stomach fat slowly while lifting to hold shoulder and chest muscle. No crash starving—steady execution delivers your goal in $monthsRange.",
-                "Weeks 3–4: Upper stomach tightens & lifts feel crisp"
+                "Honest Lean & Abs Timeline: First Shift $firstVisibleRangeLabel • Full Goal $monthsRange",
+                "Revealing clean abs means stripping lower-stomach fat gradually while holding muscle. Expect first visible tightening in $firstVisibleRangeLabel, clear midpoint lines at $midpointRangeLabel, and your full target in $monthsRange.",
+                "$firstVisibleRangeLabel: Upper stomach tightens & athletic energy jumps"
             )
 
             else -> Triple(
-                "Realistic Timeline: $monthsRange ($weeksRange)",
-                "Consistent workouts ($daysPerWeek days/week) plus hitting your daily protein floor reshapes your waist and muscle tone steadily without burnout.",
-                "Weeks 3–4: Looser waist, better posture & steady habit"
+                "Realistic Timeline: First Shift $firstVisibleRangeLabel • Full Goal $monthsRange",
+                "Training $daysPerWeek days/week and hitting your daily protein floor produces first noticeable visual change in $firstVisibleRangeLabel and delivers your full target shape in $monthsRange ($weeksRange).",
+                "$firstVisibleRangeLabel: Looser waist, better posture & visible early tone"
             )
         }
 
@@ -307,6 +372,8 @@ object CalibrationCalculator {
             maxWeeks = maxW,
             weeksRangeLabel = weeksRange,
             monthsRangeLabel = monthsRange,
+            firstVisibleRangeLabel = firstVisibleRangeLabel,
+            midpointRangeLabel = midpointRangeLabel,
             firstVisibleMilestone = firstMilestone,
             monthThreeFourCheckpoint = month34Checkpoint,
             honestTruthHeadline = headline,
@@ -329,13 +396,23 @@ object CalibrationCalculator {
         measurementsKnown: Boolean = true,
         daysPerWeek: Int = 5
     ): CalibrationGapReport {
-        val safeWeight = weightKg.coerceIn(40f, 220f)
-        val safeHeight = heightCm.coerceIn(130f, 230f)
+        val safeWeight = (if (weightKg.isFinite()) weightKg else 75f).coerceIn(40f, 220f)
+        val safeHeight = (if (heightCm.isFinite()) heightCm else 172f).coerceIn(130f, 230f)
         val effectiveAge = age.coerceIn(16, 90)
         val heightMeters = safeHeight / 100f
         val bmi = safeWeight / (heightMeters * heightMeters)
 
-        val currentBfRatio = currentBracket.bodyFatPercent / 100f
+        // High-BMI body-fat adjustment so Class II/III obesity (BMI 35+) isn't capped at 32–37% BF
+        val rawBracketBfPct = currentBracket.bodyFatPercent
+        val effectiveBfPct = if (measurementsKnown && bmi >= 33f) {
+            val sexBit = if (biologicalSex == BiologicalSex.MALE) 1f else 0f
+            // Deurenberg adult BMI-based BF% estimate used only as an upper floor for high BMI
+            val deurenbergPct = (1.20f * bmi) + (0.23f * effectiveAge) - (10.8f * sexBit) - 5.4f
+            max(rawBracketBfPct, deurenbergPct.coerceIn(rawBracketBfPct, if (biologicalSex == BiologicalSex.FEMALE) 50f else 46f))
+        } else {
+            rawBracketBfPct
+        }
+        val currentBfRatio = effectiveBfPct / 100f
         val goalBfRatio = goalBracket.bodyFatPercent / 100f
 
         val currentFatMassKg = safeWeight * currentBfRatio
@@ -382,11 +459,13 @@ object CalibrationCalculator {
             else -> MetabolicDirection.BODY_RECOMP
         }
 
+        // Mifflin-St Jeor already models age (-5 * age); do not double-penalize with a second age multiplier.
         val sexOffset = if (biologicalSex == BiologicalSex.FEMALE) -161f else 5f
         val rawBmr = (10f * safeWeight) + (6.25f * safeHeight) - (5f * effectiveAge) + sexOffset
-        val bmr = (rawBmr * ageTier.metabolicFactor).roundToInt()
-        val tdee = (bmr * ACTIVITY_MULTIPLIER_TACTICAL).roundToInt()
+        val bmr = rawBmr.roundToInt().coerceAtLeast(if (biologicalSex == BiologicalSex.FEMALE) 1050 else 1250)
+        val tdee = (bmr * activityMultiplierForDays(daysPerWeek)).roundToInt()
         val minCalorieFloor = if (biologicalSex == BiologicalSex.FEMALE) 1300 else 1550
+        val minProteinFloor = if (biologicalSex == BiologicalSex.FEMALE) 85 else 115
 
         val targetBodyweightKg: Float
         val fatMassToShedKg: Float
@@ -410,23 +489,37 @@ object CalibrationCalculator {
                 calorieAdjustmentDeltaKcal = if (biologicalSex == BiologicalSex.FEMALE) +250 else +300
                 caloricTargetKcal = tdee + calorieAdjustmentDeltaKcal
 
-                val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.95f else 2.15f
+                val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.85f else 2.05f
                 dailyProteinFloorGrams = (targetBodyweightKg * proteinMult).roundToInt()
-                    .coerceIn(if (biologicalSex == BiologicalSex.FEMALE) 115 else 145, 240)
+                    .coerceIn(minProteinFloor, 240)
             }
 
             MetabolicDirection.BODY_RECOMP -> {
-                val slightTrim = if (bmi > 22.5f) 2.2f else 1.0f
-                targetBodyweightKg = (safeWeight - slightTrim).coerceAtLeast(45f)
-                fatMassToShedKg = (safeWeight * 0.06f).coerceIn(3.5f, 6.5f)
-                muscleMassToGainKg = (fatMassToShedKg - slightTrim).coerceAtLeast(2.5f)
+                if (isUnderweightStart) {
+                    // Underweight/lean-frame user selected Fat Loss: NEVER put them in a calorie deficit
+                    // or drop scale weight further — hold maintenance (or gentle +100 kcal if BMI < 18.5).
+                    targetBodyweightKg = safeWeight
+                    fatMassToShedKg = 0f
+                    muscleMassToGainKg = 2.0f
+                    calorieAdjustmentDeltaKcal = if (measurementsKnown && bmi < 18.5f) +100 else 0
+                    caloricTargetKcal = max(minCalorieFloor, tdee + calorieAdjustmentDeltaKcal)
 
-                calorieAdjustmentDeltaKcal = -250
-                caloricTargetKcal = max(minCalorieFloor, tdee + calorieAdjustmentDeltaKcal)
+                    val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.85f else 2.0f
+                    dailyProteinFloorGrams = (safeWeight * proteinMult).roundToInt()
+                        .coerceIn(minProteinFloor, 220)
+                } else {
+                    val slightTrim = if (bmi > 22.5f) 2.2f else 1.0f
+                    targetBodyweightKg = (safeWeight - slightTrim).coerceAtLeast(45f)
+                    fatMassToShedKg = (safeWeight * 0.06f).coerceIn(3.5f, 6.5f)
+                    muscleMassToGainKg = (fatMassToShedKg - slightTrim).coerceAtLeast(2.5f)
 
-                val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 2.0f else 2.2f
-                dailyProteinFloorGrams = (safeWeight * proteinMult).roundToInt()
-                    .coerceIn(if (biologicalSex == BiologicalSex.FEMALE) 120 else 155, 245)
+                    calorieAdjustmentDeltaKcal = -250
+                    caloricTargetKcal = max(minCalorieFloor, tdee + calorieAdjustmentDeltaKcal)
+
+                    val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.9f else 2.1f
+                    dailyProteinFloorGrams = (safeWeight * proteinMult).roundToInt()
+                        .coerceIn(minProteinFloor, 240)
+                }
             }
 
             MetabolicDirection.CUT_FAT -> {
@@ -444,9 +537,9 @@ object CalibrationCalculator {
                 caloricTargetKcal = max(minCalorieFloor, tdee + calorieAdjustmentDeltaKcal)
 
                 val referenceMass = max(targetBodyweightKg, leanBodyMassKg * 1.15f)
-                val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.95f else 2.2f
+                val proteinMult = if (biologicalSex == BiologicalSex.FEMALE) 1.9f else 2.15f
                 dailyProteinFloorGrams = (referenceMass * proteinMult).roundToInt()
-                    .coerceIn(if (biologicalSex == BiologicalSex.FEMALE) 120 else 160, 250)
+                    .coerceIn(minProteinFloor, 245)
             }
         }
 
@@ -457,7 +550,8 @@ object CalibrationCalculator {
             ageTier = ageTier,
             weightKg = safeWeight,
             heightCm = safeHeight,
-            measurementsKnown = measurementsKnown
+            measurementsKnown = measurementsKnown,
+            biologicalSex = biologicalSex
         )
 
         val estimatedWeeks = ((honestTimeline.minWeeks + honestTimeline.maxWeeks) / 2f).coerceAtLeast(8f)
@@ -471,16 +565,27 @@ object CalibrationCalculator {
             "Progressive Dumbbell & Cable Hypertrophy"
         }
 
+        val safeDays = daysPerWeek.coerceIn(3, 6)
+        val splitStyleLabel = when {
+            safeDays == 3 && biologicalSex == BiologicalSex.MALE -> "3-Day Full-Body"
+            safeDays == 3 -> "3-Day Glute & Posture"
+            biologicalSex == BiologicalSex.FEMALE -> "$safeDays-Day Sculpt & Posture"
+            else -> "$safeDays-Day Split"
+        }
         val programTitle = when (metabolicDirection) {
-            MetabolicDirection.GAIN_LEAN_MASS -> "Lean Mass Hypertrophy & V-Taper Builder"
-            MetabolicDirection.BODY_RECOMP -> "4-Day Upper/Lower Recomp Split"
-            MetabolicDirection.CUT_FAT -> "4-Day Upper/Lower Fat-Strip Split"
+            MetabolicDirection.GAIN_LEAN_MASS -> if (biologicalSex == BiologicalSex.FEMALE) {
+                "$splitStyleLabel • Curve & Strength Builder"
+            } else {
+                "$splitStyleLabel • Lean Mass & V-Taper Builder"
+            }
+            MetabolicDirection.BODY_RECOMP -> "$splitStyleLabel • Body Recomp Plan"
+            MetabolicDirection.CUT_FAT -> "$splitStyleLabel • Fat-Strip Plan"
         }
 
-        val signedDeltaText = if (calorieAdjustmentDeltaKcal >= 0) {
-            "+$calorieAdjustmentDeltaKcal kcal Clean Surplus"
-        } else {
-            "$calorieAdjustmentDeltaKcal kcal Deficit"
+        val signedDeltaText = when {
+            calorieAdjustmentDeltaKcal > 0 -> "+$calorieAdjustmentDeltaKcal kcal Clean Surplus"
+            calorieAdjustmentDeltaKcal == 0 -> "Maintenance (No Cut)"
+            else -> "$calorieAdjustmentDeltaKcal kcal Deficit"
         }
         val nutritionPlanSummary = "$caloricTargetKcal kcal / day ($signedDeltaText)"
         val proteinFloorSummary = "${dailyProteinFloorGrams}g / day (4 Anchors • Zero Junk)"
@@ -499,9 +604,12 @@ object CalibrationCalculator {
             GoalBfBracket.GOAL_LEAN_FLAT,
             GoalBfBracket.FEMALE_GOAL_SIMPLE_FAT_LOSS ->
                 "Midsection Fat Strip, Tight Waistline & Core Control"
-            GoalBfBracket.GOAL_MASS_SIZE,
+            GoalBfBracket.GOAL_MASS_SIZE ->
+                "Dense Chest, Thick Back & Capped Shoulders"
             GoalBfBracket.FEMALE_GOAL_HOURGLASS ->
-                "Dense Chest/Glute Armor, Thick Back & Capped Shoulders"
+                "Lifted Glute Shelf, Sculpted Hips, Cinched Waist & Sleek Back Posture"
+            GoalBfBracket.FEMALE_GOAL_TONED_LEAN ->
+                "Sleek Waistline, Lifted Glutes & Upright Posture"
             else ->
                 "Capped Shoulders, Wide Lat Sweep & Flat Athletic Core"
         }
@@ -509,7 +617,12 @@ object CalibrationCalculator {
         val physiologicalRealityNote = honestTimeline.honestTruthBody
 
         val perMealProteinBolusGrams = (dailyProteinFloorGrams / 4.0f).roundToInt()
-        val stagnationAdjustedCeiling = max(minCalorieFloor - 100, caloricTargetKcal - STAGNATION_CUT_KCAL)
+        // Never drop stagnation ceiling below clinical safety floor; for lean-mass gainers, nudge UP instead of cutting.
+        val stagnationAdjustedCeiling = if (metabolicDirection == MetabolicDirection.GAIN_LEAN_MASS) {
+            caloricTargetKcal + STAGNATION_BULK_NUDGE_KCAL
+        } else {
+            max(minCalorieFloor, caloricTargetKcal - STAGNATION_CUT_KCAL)
+        }
 
         return CalibrationGapReport(
             biologicalSex = biologicalSex,
@@ -551,7 +664,10 @@ object CalibrationCalculator {
         )
     }
 
-    fun evaluateStagnation(logsDesc: List<WeeklyAuditEntity>): StagnationAuditResult {
+    fun evaluateStagnation(
+        logsDesc: List<WeeklyAuditEntity>,
+        metabolicDirection: MetabolicDirection = MetabolicDirection.CUT_FAT
+    ): StagnationAuditResult {
         if (logsDesc.isEmpty()) {
             return StagnationAuditResult(
                 isStagnant14Days = false,
@@ -591,8 +707,16 @@ object CalibrationCalculator {
         val minWaistAfterAnchor = logsInWindow.drop(1).minOfOrNull { it.navelCircumferenceCm }
             ?: latest.navelCircumferenceCm
 
-        val isStagnant = spanDays >= 14 && (latest.navelCircumferenceCm >= anchorAtLeast14DaysAgo.navelCircumferenceCm - 0.05f) &&
-            (minWaistAfterAnchor >= anchorAtLeast14DaysAgo.navelCircumferenceCm - 0.05f)
+        val isStagnant = if (metabolicDirection == MetabolicDirection.GAIN_LEAN_MASS) {
+            // For lean-mass gainers, stagnation means scale weight has NOT increased over 14+ days
+            // (never punish a bulker for waist not shrinking!).
+            val weightDeltaKg = latest.morningDryWeightKg - anchorAtLeast14DaysAgo.morningDryWeightKg
+            spanDays >= 14 && weightDeltaKg <= 0.1f
+        } else {
+            spanDays >= 14 &&
+                (latest.navelCircumferenceCm >= anchorAtLeast14DaysAgo.navelCircumferenceCm - 0.05f) &&
+                (minWaistAfterAnchor >= anchorAtLeast14DaysAgo.navelCircumferenceCm - 0.05f)
+        }
 
         return StagnationAuditResult(
             isStagnant14Days = isStagnant,
@@ -602,5 +726,16 @@ object CalibrationCalculator {
             waistDeltaCm = waistDeltaCm,
             latestWeightKg = latest.morningDryWeightKg
         )
+    }
+
+    /**
+     * Unified daily hydration target across Dashboard, Food Guide, and Fuel Deck:
+     * ~35 ml per kg of bodyweight, rounded to the nearest 100 ml and clamped to 2,000–4,000 ml.
+     */
+    fun dailyWaterTargetMl(weightKg: Float): Int {
+        val safeKg = (if (weightKg.isFinite()) weightKg else 75f).coerceIn(40f, 220f)
+        val rawMl = safeKg * 35f
+        val roundedTo100 = (rawMl / 100f).roundToInt() * 100
+        return roundedTo100.coerceIn(2000, 4000)
     }
 }

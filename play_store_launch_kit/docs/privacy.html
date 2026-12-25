@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Coach — Privacy Policy</title>
+  <meta name="description" content="Privacy Policy for Apex Coach, an offline-first personal fitness coaching and workout alarm Android application." />
+  <style>
+    :root {
+      --bg: #050608;
+      --surface: #0B0E14;
+      --border: #1E232B;
+      --amber: #FF9F0A;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.65;
+      padding: 32px 16px 64px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 18px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      font-size: 0.95rem;
+      color: var(--amber);
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+    .back-link {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 3px;
+    }
+    .back-link:hover { color: var(--text); border-color: var(--amber); }
+    h1 {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 12px;
+    }
+    p { margin-bottom: 12px; color: var(--text); }
+    ul { padding-left: 20px; margin-bottom: 10px; }
+    li { margin-bottom: 8px; color: var(--text); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #121720;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.88em;
+      color: #FFD280;
+    }
+    .highlight {
+      border-left: 3px solid var(--amber);
+      padding-left: 14px;
+      color: #F2F6FA;
+      font-weight: 500;
+      margin-top: 10px;
+    }
+    a { color: var(--amber); }
+    footer {
+      margin-top: 32px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <a class="brand" href="index.html">APEX COACH</a>
+      <a class="back-link" href="index.html">← BACK TO HOME</a>
+    </header>
+
+    <h1>Privacy Policy</h1>
+    <p class="meta">LAST UPDATED: DECEMBER 2026 &nbsp;|&nbsp; CONTACT: bestfurniture110@gmail.com</p>
+
+    <section class="card">
+      <p>
+        <strong>Apex Coach</strong> ("the App") is built as an <strong>offline-first, privacy-first personal fitness coaching application</strong>.
+        Your body metrics, workout logs, meal totals, and progress photos belong strictly to you.
+      </p>
+      <p class="highlight">
+        No account registration is required, and we do not operate backend servers that collect, profile, or sell your personal health data.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>1. Data Stored Locally on Your Device</h2>
+      <p>All personal records stay exclusively inside your Android device's private app storage (Jetpack DataStore, Room database, and app-private storage):</p>
+      <ul>
+        <li>Profile calibration inputs (optional first name, biological sex selection, age tier, height, weight, experience level, training days, and equipment).</li>
+        <li>Workout history, logged weights and reps, personal records (PRs), muscle recovery estimates, and weekly streak data.</li>
+        <li>Daily nutrition totals, saved Go-To Meals, hydration logs, and weekly check-ins.</li>
+        <li>Optional Before/After progress photos chosen by you via the zero-permission Android Photo Picker.</li>
+        <li>Alarm times, audio preferences, selected language, and offline voice coach persona.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>2. Android Permissions &amp; Purpose</h2>
+      <ul>
+        <li><code>POST_NOTIFICATIONS</code> — Displays scheduled workout alarms, active workout timer controls, and reminder alerts.</li>
+        <li><code>SCHEDULE_EXACT_ALARM</code> &amp; <code>USE_FULL_SCREEN_INTENT</code> — Fires scheduled workout alarms on time and shows the wake-up alarm screen when locked.</li>
+        <li><code>FOREGROUND_SERVICE</code> &amp; <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code> — Keeps workout alarm soundscapes and spoken offline TTS coaching running reliably until you dismiss or start training.</li>
+        <li><code>VIBRATE</code>, <code>WAKE_LOCK</code> &amp; <code>RECEIVE_BOOT_COMPLETED</code> — Provides timer/alarm haptics and restores scheduled alarms after phone reboot.</li>
+        <li><code>INTERNET</code> &amp; <code>ACCESS_NETWORK_STATE</code> — Used strictly to load optional exercise preview clips (capped at 50 MB local cache) and handle optional Google Play Billing purchases.</li>
+      </ul>
+      <p class="highlight">
+        Zero Broad Storage or Invasive Permissions: Apex Coach never requests <code>READ_EXTERNAL_STORAGE</code>, <code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_VIDEO</code>, <code>CAMERA</code>, <code>RECORD_AUDIO</code>, or <code>ACCESS_FINE_LOCATION</code>.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>3. Optional Sharing &amp; Beta Feedback</h2>
+      <p>
+        When you choose to share a Post-Workout Victory Card, Streak Progress Card, Friend Invite, or Beta Feedback email, Apex Coach hands the generated image or text directly to Android's native Share Sheet or your chosen email app. Nothing is uploaded automatically.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>4. Optional In-App Purchases (Apex Coach Pro)</h2>
+      <p>
+        Optional Pro upgrades (Monthly, Annual with 7-day free trial, and Founder Lifetime) are processed entirely by <strong>Google Play Billing</strong>. Apex Coach never collects or stores credit card or payment details. Subscriptions can be managed or canceled anytime in Google Play &rarr; Payments &amp; subscriptions.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>5. Export, Backup &amp; Permanent Deletion</h2>
+      <ul>
+        <li><strong>Export / Restore:</strong> Export a portable JSON backup anytime in <em>Settings &rarr; Data &amp; Storage &rarr; Export Backup</em>.</li>
+        <li><strong>Clear Media Cache:</strong> Clear cached exercise preview clips in <em>Settings &rarr; Data &amp; Storage</em>.</li>
+        <li><strong>Delete All Data:</strong> Use <em>Settings &rarr; Data &amp; Storage &rarr; Reset All Progress Data</em> or uninstall Apex Coach to permanently erase all local data.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>6. Children's Privacy &amp; Contact</h2>
+      <p>
+        Apex Coach is designed for general fitness audiences aged 13+ and does not knowingly collect personal information from children under 13.
+      </p>
+      <p>
+        Questions or privacy requests? Email <a href="mailto:bestfurniture110@gmail.com">bestfurniture110@gmail.com</a>.
+      </p>
+    </section>
+
+    <footer>
+      APEX COACH &middot; OFFLINE-FIRST PERSONAL FITNESS SYSTEM
+    </footer>
+  </div>
+</body>
+</html>

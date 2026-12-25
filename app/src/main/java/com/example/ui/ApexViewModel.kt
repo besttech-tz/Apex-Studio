@@ -13,9 +13,12 @@ import com.example.data.local.CombatSetLogEntity
 import com.example.data.local.DailyComplianceEntity
 import com.example.data.local.WeeklyAuditEntity
 import com.example.domain.AgeTier
+import com.example.domain.AlarmSoundSource
 import com.example.domain.BiologicalSex
 import com.example.domain.CalibrationCalculator
 import com.example.domain.CalibrationGapReport
+import com.example.domain.CoachPersona
+import com.example.domain.CoachVoiceGender
 import com.example.domain.CombatDaySpec
 import com.example.domain.CombatExerciseSpec
 import com.example.domain.CombatSplitCatalog
@@ -31,16 +34,29 @@ import com.example.domain.QuickStrikeWorkout
 import com.example.domain.SessionStageType
 import com.example.domain.WeeklyFrequency
 import com.example.domain.WeeklySchedulePlanner
+import com.example.domain.PrBreakthroughEvent
 import com.example.domain.WorkoutAudioCoachMode
 import com.example.domain.WorkoutHistoryRecord
 import com.example.domain.WorkoutIntensityMode
+import com.example.domain.WorkoutPerformanceEngine
 import com.example.domain.StagnationAuditResult
 import java.time.LocalDate
+import com.example.data.ApexBackupManager
+import com.example.domain.ApexBillingPlanOption
+import com.example.domain.ApexMonetizationEngine
+import com.example.domain.ApexPlanTier
+import com.example.domain.ApexProFeatureGate
+import com.example.system.ApexBillingManager
+import com.example.system.ApexBillingUiState
 import com.example.system.ApexNotificationScheduler
+import com.example.system.GifImageLoader
 import com.example.system.OperationalCheckpoint
 import com.example.system.TacticalAudioHaptics
 import com.example.system.WorkoutMusicEngine
 import com.example.ui.i18n.AppLanguage
+import com.example.ui.theme.AppThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,7 +163,7 @@ data class ApexUiState(
     val gapReport: CalibrationGapReport = CalibrationCalculator.computeGapReport(
         weightKg = 84.0f,
         heightCm = 178.0f,
-        age = 25,
+        age = 28,
         currentBracket = CurrentBfBracket.BF_24_28,
         goalBracket = GoalBfBracket.GOAL_10_12,
         selectedWeakpointIds = emptySet(),
@@ -211,17 +227,39 @@ class ApexViewModel(
 
     private val _dispatchBannerMessage = MutableStateFlow<String?>(null)
     private val _sessionNavState = MutableStateFlow(WorkoutSessionNavState())
+    private val _sessionPrEvents = MutableStateFlow<List<PrBreakthroughEvent>>(emptyList())
+    val sessionPrEvents: StateFlow<List<PrBreakthroughEvent>> = _sessionPrEvents.asStateFlow()
     private val _settingsInitialTab = MutableStateFlow(0)
     val settingsInitialTab: StateFlow<Int> = _settingsInitialTab.asStateFlow()
+    private val _paywallVisible = MutableStateFlow(false)
+    val paywallVisible: StateFlow<Boolean> = _paywallVisible.asStateFlow()
+    private val _paywallHighlightedFeature = MutableStateFlow<ApexProFeatureGate?>(null)
+    val paywallHighlightedFeature: StateFlow<ApexProFeatureGate?> = _paywallHighlightedFeature.asStateFlow()
     private var restTimerJob: Job? = null
+
+    private val billingManager = ApexBillingManager(appContext) { verifiedTier ->
+        viewModelScope.launch {
+            repository.updateApexPlanTier(verifiedTier)
+        }
+    }
+    val billingState: StateFlow<ApexBillingUiState> = billingManager.billingState
+
+    @Volatile
+    private var lastSyncedCoachContextKey: String = ""
 
     init {
         TacticalAudioHaptics.initVoiceCoach(appContext)
-        viewModelScope.launch {
+        billingManager.startConnection()
+        viewModelScope.launch(Dispatchers.IO) {
             repository.ensureSeededTelemetryHistory()
             ApexNotificationScheduler.ensureNotificationChannel(appContext)
             ApexNotificationScheduler.syncScheduledRemindersIfArmed(appContext)
         }
+    }
+
+    override fun onCleared() {
+        billingManager.endConnection()
+        super.onCleared()
     }
 
     val uiState: StateFlow<ApexUiState> = combine(
@@ -239,6 +277,7 @@ class ApexViewModel(
         val profile = core.profile
         TacticalAudioHaptics.isVoiceCoachMuted = !profile.audioCoachMode.voiceEnabled
         TacticalAudioHaptics.isVibrationMuted = !profile.vibrationEnabled
+        TacticalAudioHaptics.syncCoachPersonaProfile(profile.coachPersona, profile.coachVoiceGender)
         TacticalAudioHaptics.syncCoachSpeechSpeed(profile.experienceLevel)
         WorkoutMusicEngine.setMusicAllowed(profile.audioCoachMode.musicEnabled)
         WorkoutMusicEngine.setAutoPlayDuringSets(profile.audioCoachMode.musicEnabled && profile.autoPlayWorkoutMusic)
@@ -306,12 +345,37 @@ class ApexViewModel(
             kitchenClosedBy8pm = profile.kitchenClosedBy8pmChecked || (roomTodayComp?.kitchenClosedBy8pm == true)
         )
 
-        val stagnation = CalibrationCalculator.evaluateStagnation(auditList)
+        val stagnation = CalibrationCalculator.evaluateStagnation(
+            logsDesc = auditList,
+            metabolicDirection = gapReport.metabolicDirection
+        )
         val completedDatesIso = profile.workoutHistory.map { it.dateIso }.toSet()
+        val protectedDatesIso = setOfNotNull(profile.lastStreakFreezeIso?.takeIf { it.isNotBlank() })
         val streakDays = WeeklySchedulePlanner.computeStreakDays(
             completedDatesIso = completedDatesIso,
-            restDaysIso = profile.restDaysIso
+            restDaysIso = profile.restDaysIso,
+            protectedDatesIso = protectedDatesIso
         )
+
+        val lastTrainedDateIso = profile.workoutHistory.firstOrNull()?.dateIso.orEmpty()
+        val todayFocusTitle = WeeklySchedulePlanner.benefitHeadlineForDay(activeDay)
+        val tierTitle = com.example.domain.ApexCoachIntelligence.profileFor(profile.experienceLevel).tierTitle
+        val coachContextKey = "$lastTrainedDateIso|$todayFocusTitle|$tierTitle|${gapReport.dailyProteinFloorGrams}|${profile.consumedProteinGrams}|$streakDays|${profile.userFirstName}"
+        if (coachContextKey != lastSyncedCoachContextKey) {
+            lastSyncedCoachContextKey = coachContextKey
+            viewModelScope.launch(Dispatchers.IO) {
+                ApexNotificationScheduler.syncLiveCoachContextSnapshot(
+                    context = appContext,
+                    lastTrainedDateIso = lastTrainedDateIso,
+                    todayFocusTitle = todayFocusTitle,
+                    coachTierTitle = tierTitle,
+                    targetProteinGrams = gapReport.dailyProteinFloorGrams,
+                    consumedProteinGrams = profile.consumedProteinGrams,
+                    streakDays = streakDays,
+                    userFirstName = profile.userFirstName
+                )
+            }
+        }
 
         ApexUiState(
             profile = profile,
@@ -390,15 +454,25 @@ class ApexViewModel(
 
     fun openWorkoutHub() {
         TacticalAudioHaptics.triggerClickPulse(appContext)
-        WorkoutMusicEngine.stop()
+        if (WorkoutMusicEngine.state.value.isPlaying) {
+            WorkoutMusicEngine.stop()
+        }
         _sessionNavState.update { state ->
-            state.copy(
-                activeQuickStrike = null,
-                openBriefingDirectly = false,
-                originPage = WorkoutOriginPage.WORKOUT_HUB,
-                launchMode = WorkoutLaunchMode.HUB,
-                launchNonce = state.launchNonce + 1L
-            )
+            val alreadyCleanHub = state.activeQuickStrike == null &&
+                !state.openBriefingDirectly &&
+                state.launchMode == WorkoutLaunchMode.HUB &&
+                state.originPage == WorkoutOriginPage.WORKOUT_HUB
+            if (alreadyCleanHub) {
+                state
+            } else {
+                state.copy(
+                    activeQuickStrike = null,
+                    openBriefingDirectly = false,
+                    originPage = WorkoutOriginPage.WORKOUT_HUB,
+                    launchMode = WorkoutLaunchMode.HUB,
+                    launchNonce = state.launchNonce + 1L
+                )
+            }
         }
         _currentDestination.value = ApexNavDestination.COMBAT_DECK
     }
@@ -527,11 +601,15 @@ class ApexViewModel(
         TacticalAudioHaptics.triggerClickPulse(appContext)
         if (destination != ApexNavDestination.COMBAT_DECK) {
             _sessionNavState.update { state ->
-                state.copy(
-                    activeQuickStrike = null,
-                    openBriefingDirectly = false,
-                    launchMode = WorkoutLaunchMode.HUB
-                )
+                if (state.activeQuickStrike == null && !state.openBriefingDirectly && state.launchMode == WorkoutLaunchMode.HUB) {
+                    state
+                } else {
+                    state.copy(
+                        activeQuickStrike = null,
+                        openBriefingDirectly = false,
+                        launchMode = WorkoutLaunchMode.HUB
+                    )
+                }
             }
         }
         _currentDestination.value = destination
@@ -612,7 +690,7 @@ class ApexViewModel(
         val currentStart = uiState.value.profile.planStartDateIso
         if (currentStart.isBlank()) {
             val today = LocalDate.now()
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
                 repository.updatePlanStartDate(
                     startDateIso = today.toString(),
                     ensureTrainingDayIso = today.dayOfWeek.value
@@ -621,8 +699,31 @@ class ApexViewModel(
         }
     }
 
+    fun lockInOnboardingAndStartPlan() {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        _currentDestination.value = ApexNavDestination.HOME_DASHBOARD
+        val currentProfile = uiState.value.profile
+        val currentStart = currentProfile.planStartDateIso
+        viewModelScope.launch(Dispatchers.IO) {
+            if (currentStart.isBlank()) {
+                val today = LocalDate.now()
+                repository.updatePlanStartDate(
+                    startDateIso = today.toString(),
+                    ensureTrainingDayIso = today.dayOfWeek.value
+                )
+            } else if (currentProfile.activeCombatDayIndex != 0) {
+                repository.updateActiveCombatDay(0)
+            }
+        }
+    }
+
     fun selectRotationWeek(weekNumber: Int) {
         TacticalAudioHaptics.triggerClickPulse(appContext)
+        val tier = uiState.value.profile.apexPlanTier
+        if (weekNumber > 1 && !ApexMonetizationEngine.isRotationWeekUnlocked(weekNumber, tier)) {
+            openProPaywall(ApexProFeatureGate.UNLIMITED_ENERGY_AND_PROGRESSION)
+            return
+        }
         viewModelScope.launch {
             if (weekNumber <= 0) {
                 repository.setWeekRotationOverride(null)
@@ -635,11 +736,24 @@ class ApexViewModel(
     private val _exerciseProgressionOffsets = MutableStateFlow<Map<String, Float>>(emptyMap())
     val exerciseProgressionOffsets: StateFlow<Map<String, Float>> = _exerciseProgressionOffsets.asStateFlow()
 
+    private val _sessionExerciseWeights = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val sessionExerciseWeights: StateFlow<Map<String, Float>> = _sessionExerciseWeights.asStateFlow()
+
     fun recordSetEffortAndProgression(exerciseId: String, deltaKg: Float) {
-        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        TacticalAudioHaptics.triggerClickPulse(appContext)
         _exerciseProgressionOffsets.update { current ->
             val prev = current[exerciseId] ?: 0f
             current + (exerciseId to (prev + deltaKg))
+        }
+    }
+
+    fun updateSessionExerciseWeightKg(exerciseName: String, targetWeightKg: Float) {
+        val normKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(exerciseName)
+        if (normKey.isBlank()) return
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val clamped = ((targetWeightKg.coerceAtLeast(2.5f) * 2f).let { kotlin.math.round(it) } / 2f)
+        _sessionExerciseWeights.update { current ->
+            current + (normKey to clamped)
         }
     }
 
@@ -654,6 +768,13 @@ class ApexViewModel(
         TacticalAudioHaptics.triggerClickPulse(appContext)
         viewModelScope.launch {
             repository.updateGoalBracket(bracket)
+        }
+    }
+
+    fun updateAge(age: Int) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.updateAge(age)
         }
     }
 
@@ -721,6 +842,7 @@ class ApexViewModel(
                     estimatedKcal = estKcal
                 )
             )
+            advanceMasteryStreakForWorkout(activeDay.title, cleanTitle)
             repository.updateActiveCombatDay(nextIdx)
         }
     }
@@ -771,6 +893,33 @@ class ApexViewModel(
                     estimatedKcal = estimatedKcal
                 )
             )
+            advanceMasteryStreakForWorkout(workout.title, workout.subtitle)
+        }
+    }
+
+    private suspend fun advanceMasteryStreakForWorkout(primaryTitle: String, secondarySubtitle: String) {
+        val profile = uiState.value.profile
+        val group = com.example.domain.ExerciseResearchMatrix.inferMuscleGroup(primaryTitle, secondarySubtitle)
+        val currentEffective = com.example.domain.ExerciseResearchMatrix.resolveEffectiveLevel(
+            globalLevel = profile.experienceLevel,
+            muscleGroup = group,
+            perMuscleOverrides = profile.muscleDifficultyOverrides
+        )
+        val currentStreak = profile.muscleMasteryStreaks[group.id] ?: 0
+        val outcome = com.example.domain.ApexCoachIntelligence.evaluateMasteryAfterSession(
+            muscleGroup = group,
+            currentLevel = currentEffective,
+            currentStreak = currentStreak,
+            feedbackRating = null
+        )
+        repository.updateMuscleMasteryAndOverride(
+            muscleGroupId = group.id,
+            level = outcome.updatedLevel,
+            newStreakCount = outcome.newStreakCount,
+            feedbackNote = outcome.coachMessage
+        )
+        if (outcome.graduated) {
+            _dispatchBannerMessage.value = outcome.coachMessage
         }
     }
 
@@ -832,26 +981,47 @@ class ApexViewModel(
         dismissRestTimer()
     }
 
+    fun recordLiveWorkoutSetCompleted(
+        dayId: String,
+        exerciseId: String,
+        setNumber: Int,
+        loadKg: Float
+    ) {
+        viewModelScope.launch {
+            repository.setExerciseSetCompletion(
+                dayId = dayId,
+                exerciseId = exerciseId,
+                setNumber = setNumber,
+                loadKg = loadKg.coerceAtLeast(0f),
+                isCompleted = true
+            )
+        }
+    }
+
+    @Volatile
+    private var restTimerEndRealtimeMs: Long = 0L
+
     fun startNinetySecondRestEngine(
         exerciseName: String,
         setNumber: Int,
         durationMillis: Long = uiState.value.profile.restDurationSeconds * 1000L
     ) {
         restTimerJob?.cancel()
+        val safeDuration = durationMillis.coerceAtLeast(1_000L)
+        restTimerEndRealtimeMs = android.os.SystemClock.elapsedRealtime() + safeDuration
         _restTimerState.value = RestTimerState(
             isActive = true,
-            remainingMillis = durationMillis,
-            totalMillis = durationMillis,
+            remainingMillis = safeDuration,
+            totalMillis = safeDuration,
             exerciseName = exerciseName,
             setNumber = setNumber,
             completedAlertActive = false
         )
 
         restTimerJob = viewModelScope.launch {
-            var lastWholeSecond = (durationMillis / 1000L).toInt()
-            while (_restTimerState.value.remainingMillis > 0L) {
-                delay(100L)
-                val nextRemaining = (_restTimerState.value.remainingMillis - 100L).coerceAtLeast(0L)
+            var lastWholeSecond = (safeDuration / 1000L).toInt()
+            while (true) {
+                val nextRemaining = (restTimerEndRealtimeMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
                 val currentWholeSecond = ((nextRemaining + 999L) / 1000L).toInt()
 
                 if (currentWholeSecond != lastWholeSecond && currentWholeSecond in 1..3) {
@@ -863,6 +1033,8 @@ class ApexViewModel(
                 _restTimerState.update { state ->
                     state.copy(remainingMillis = nextRemaining)
                 }
+                if (nextRemaining <= 0L) break
+                delay(100L)
             }
             TacticalAudioHaptics.triggerRestCompleteAlarm(appContext)
             TacticalAudioHaptics.triggerRestCompleteVoice(appContext, exerciseName)
@@ -877,8 +1049,11 @@ class ApexViewModel(
 
     fun adjustRestTimerMillis(deltaMillis: Long) {
         TacticalAudioHaptics.triggerClickPulse(appContext)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val currentRem = (restTimerEndRealtimeMs - now).coerceAtLeast(0L)
+        val adjusted = (currentRem + deltaMillis).coerceIn(0L, 300_000L)
+        restTimerEndRealtimeMs = now + adjusted
         _restTimerState.update { state ->
-            val adjusted = (state.remainingMillis + deltaMillis).coerceIn(0L, 300_000L)
             val newTotal = maxOf(state.totalMillis, adjusted)
             state.copy(
                 remainingMillis = adjusted,
@@ -958,6 +1133,23 @@ class ApexViewModel(
         }
     }
 
+    fun toggleTemporaryTodayEnvironment() {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val profile = uiState.value.profile
+        val nextOverride = if (profile.isTodayEnvironmentOverridden) {
+            null
+        } else {
+            if (profile.permanentTrainingEnvironment == com.example.data.local.TrainingEnvironment.GYM) {
+                com.example.data.local.TrainingEnvironment.HOME
+            } else {
+                com.example.data.local.TrainingEnvironment.GYM
+            }
+        }
+        viewModelScope.launch {
+            repository.setTemporaryTodayEnvironmentOverride(nextOverride)
+        }
+    }
+
     fun togglePreWaterElectrolyte() {
         TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
         val next = !uiState.value.profile.preWaterElectrolyteChecked
@@ -1004,8 +1196,9 @@ class ApexViewModel(
 
     fun logMealProtein(mealTag: String, grams: Int) {
         TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        val floor = uiState.value.gapReport.dailyProteinFloorGrams
         viewModelScope.launch {
-            repository.logMealProtein(mealTag, grams)
+            repository.logMealProtein(mealTag, grams, floor)
         }
     }
 
@@ -1015,6 +1208,43 @@ class ApexViewModel(
         viewModelScope.launch {
             repository.addFoodTableProtein(grams, floor)
             _dispatchBannerMessage.value = "+${grams}g protein logged ($foodName)"
+        }
+    }
+
+    fun logFoodCatalogEntry(
+        foodId: String,
+        foodName: String,
+        proteinGrams: Int,
+        caloriesKcal: Int
+    ) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val floor = uiState.value.gapReport.dailyProteinFloorGrams
+        viewModelScope.launch {
+            repository.recordFoodIntakeDelta(
+                foodId = foodId,
+                proteinDelta = proteinGrams,
+                caloriesDelta = caloriesKcal,
+                itemCountDelta = 1,
+                dailyFloorGrams = floor
+            )
+        }
+    }
+
+    fun undoFoodCatalogEntry(
+        foodId: String,
+        proteinGrams: Int,
+        caloriesKcal: Int
+    ) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val floor = uiState.value.gapReport.dailyProteinFloorGrams
+        viewModelScope.launch {
+            repository.recordFoodIntakeDelta(
+                foodId = foodId,
+                proteinDelta = -proteinGrams,
+                caloriesDelta = -caloriesKcal,
+                itemCountDelta = -1,
+                dailyFloorGrams = floor
+            )
         }
     }
 
@@ -1115,6 +1345,7 @@ class ApexViewModel(
 
     fun selectAppLanguage(language: AppLanguage) {
         TacticalAudioHaptics.triggerClickPulse(appContext)
+        ApexNotificationScheduler.setAppLanguageCodeInPrefs(appContext, language.code)
         viewModelScope.launch {
             repository.updateAppLanguageCode(language.code)
         }
@@ -1247,6 +1478,7 @@ class ApexViewModel(
         WorkoutMusicEngine.stop()
         dismissRestTimer()
         _exerciseProgressionOffsets.value = emptyMap()
+        _sessionExerciseWeights.value = emptyMap()
         _sessionNavState.value = WorkoutSessionNavState()
         viewModelScope.launch {
             repository.resetAllProgressData()
@@ -1259,6 +1491,7 @@ class ApexViewModel(
         WorkoutMusicEngine.stop()
         dismissRestTimer()
         _exerciseProgressionOffsets.value = emptyMap()
+        _sessionExerciseWeights.value = emptyMap()
         _sessionNavState.value = WorkoutSessionNavState()
         _dispatchBannerMessage.value = null
         viewModelScope.launch {
@@ -1332,13 +1565,25 @@ class ApexViewModel(
         viewModelScope.launch {
             repository.setAlarmsArmed(armed)
             ApexNotificationScheduler.setArmedInPrefs(appContext, armed)
+            val profile = uiState.value.profile
             if (armed) {
-                syncProfileRemindersToScheduler(uiState.value.profile)
+                syncProfileRemindersToScheduler(profile)
                 ApexNotificationScheduler.scheduleAllDailyOperations(appContext)
-                _dispatchBannerMessage.value = "Daily reminders enabled"
+                val formatted = ApexNotificationScheduler.formatTime(
+                    profile.workoutReminderHour,
+                    profile.workoutReminderMinute,
+                    profile.use24HourClock
+                )
+                val countdown = ApexNotificationScheduler.formatCountdownUntil(
+                    ApexNotificationScheduler.computeNextTriggerMillis(
+                        profile.workoutReminderHour,
+                        profile.workoutReminderMinute
+                    )
+                )
+                _dispatchBannerMessage.value = "Workout alarm armed for $formatted ($countdown)"
             } else {
                 ApexNotificationScheduler.cancelAllDailyOperations(appContext)
-                _dispatchBannerMessage.value = "Daily reminders off"
+                _dispatchBannerMessage.value = "Workout alarm off"
             }
         }
     }
@@ -1353,16 +1598,260 @@ class ApexViewModel(
         val safeH = ((hourOfDay % 24) + 24) % 24
         val safeM = ((minute % 60) + 60) % 60
         viewModelScope.launch {
+            val profile = uiState.value.profile
             repository.updateReminderSchedule(checkpointId, safeH, safeM, enabled)
+            // Always sync the other two checkpoints from profile first so stale SharedPreferences
+            // flags (like an old Morning Check-In) can never fire unexpectedly.
+            syncProfileRemindersToScheduler(profile)
             ApexNotificationScheduler.saveCustomCheckpointConfig(appContext, checkpointId, safeH, safeM, enabled)
-            if (!uiState.value.profile.backgroundAlarmsArmed && enabled) {
-                repository.setAlarmsArmed(true)
+            if (enabled || profile.backgroundAlarmsArmed) {
+                if (!profile.backgroundAlarmsArmed && enabled) {
+                    repository.setAlarmsArmed(true)
+                }
                 ApexNotificationScheduler.setArmedInPrefs(appContext, true)
-            }
-            if (ApexNotificationScheduler.isArmedInPrefs(appContext)) {
                 ApexNotificationScheduler.scheduleAllDailyOperations(appContext)
             }
-            _dispatchBannerMessage.value = "Reminder set for ${ApexNotificationScheduler.formatTime12h(safeH, safeM)}"
+            val formatted = ApexNotificationScheduler.formatTime(safeH, safeM, profile.use24HourClock)
+            val countdown = ApexNotificationScheduler.formatCountdownUntil(
+                ApexNotificationScheduler.computeNextTriggerMillis(safeH, safeM)
+            )
+            _dispatchBannerMessage.value = if (enabled) {
+                if (!ApexNotificationScheduler.canScheduleExactAlarms(appContext)) {
+                    "Alarm set for $formatted ($countdown) — allow Exact Alarms below for on-time ringing"
+                } else {
+                    "Alarm set for $formatted • rings $countdown"
+                }
+            } else {
+                "Reminder turned off"
+            }
+        }
+    }
+
+    fun setLoudAlarmMode(enabled: Boolean) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.setLoudAlarmMode(enabled)
+            ApexNotificationScheduler.setLoudAlarmModeInPrefs(appContext, enabled)
+            _dispatchBannerMessage.value = if (enabled) {
+                "Loud ringing alarm mode active"
+            } else {
+                "Quiet notification mode active"
+            }
+        }
+    }
+
+    fun setPersistentAlarmNagEnabled(enabled: Boolean) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.setPersistentAlarmNagEnabled(enabled)
+            ApexNotificationScheduler.setPersistentNagEnabledInPrefs(appContext, enabled)
+            _dispatchBannerMessage.value = if (enabled) {
+                "Relentless Coach Alarm ON — voice callouts, 2-tap dismiss & 3x follow-up active"
+            } else {
+                "Standard single-ring alarm mode active"
+            }
+        }
+    }
+
+    fun setUse24HourClock(use24Hour: Boolean) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.setUse24HourClock(use24Hour)
+            ApexNotificationScheduler.setUse24HourClockInPrefs(appContext, use24Hour)
+            _dispatchBannerMessage.value = if (use24Hour) {
+                "Clock format set to 24-hour (e.g. 21:00)"
+            } else {
+                "Clock format set to 12-hour (e.g. 09:00 PM)"
+            }
+        }
+    }
+
+    fun setAlarmSnoozeMinutes(minutes: Int) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val safe = minutes.coerceIn(5, 30)
+        viewModelScope.launch {
+            repository.setAlarmSnoozeMinutes(safe)
+            ApexNotificationScheduler.setSnoozeMinutesInPrefs(appContext, safe)
+            _dispatchBannerMessage.value = "Alarm snooze set to $safe min"
+        }
+    }
+
+    fun setCustomAlarmTone(uriString: String, title: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val cleanTitle = title.trim().ifBlank { "Default Alarm Sound" }
+        viewModelScope.launch {
+            repository.setCustomAlarmTone(uriString, cleanTitle)
+            repository.setAlarmSoundSource(AlarmSoundSource.PHONE_RINGTONE)
+            ApexNotificationScheduler.setCustomAlarmToneInPrefs(appContext, uriString, cleanTitle)
+            ApexNotificationScheduler.setAlarmSoundSourceInPrefs(appContext, AlarmSoundSource.PHONE_RINGTONE)
+            _dispatchBannerMessage.value = "Phone ringtone selected: $cleanTitle"
+        }
+    }
+
+    fun setCustomAlarmAudioFile(uriString: String, title: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val cleanTitle = title.trim().ifBlank { "Custom Audio Track" }
+        viewModelScope.launch {
+            repository.setCustomAlarmTone(uriString, cleanTitle)
+            repository.setAlarmSoundSource(AlarmSoundSource.DEVICE_AUDIO_FILE)
+            ApexNotificationScheduler.setCustomAlarmToneInPrefs(appContext, uriString, cleanTitle)
+            ApexNotificationScheduler.setAlarmSoundSourceInPrefs(appContext, AlarmSoundSource.DEVICE_AUDIO_FILE)
+            _dispatchBannerMessage.value = "Alarm audio file selected: $cleanTitle"
+        }
+    }
+
+    fun setAlarmSoundSource(source: AlarmSoundSource) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.setAlarmSoundSource(source)
+            ApexNotificationScheduler.setAlarmSoundSourceInPrefs(appContext, source)
+            _dispatchBannerMessage.value = when (source) {
+                AlarmSoundSource.PERSONA_SOUNDSCAPE ->
+                    "Alarm sound: Clean Built-in Pulse"
+                AlarmSoundSource.PHONE_RINGTONE ->
+                    "Alarm sound: Phone Alarm Ringtone"
+                AlarmSoundSource.DEVICE_AUDIO_FILE ->
+                    "Alarm sound: Custom Audio / MP3"
+            }
+        }
+    }
+
+    fun setCoachPersona(persona: CoachPersona) {
+        if (!ApexMonetizationEngine.isPersonaUnlocked(persona, uiState.value.profile.apexPlanTier)) {
+            openProPaywall(ApexProFeatureGate.PREMIUM_COACH_PERSONAS)
+            return
+        }
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val gender = uiState.value.profile.coachVoiceGender
+        TacticalAudioHaptics.syncCoachPersonaProfile(persona, gender)
+        viewModelScope.launch {
+            repository.setCoachPersona(persona)
+            ApexNotificationScheduler.setCoachPersonaInPrefs(appContext, persona)
+            _dispatchBannerMessage.value = "Coach voice set to ${persona.title}"
+        }
+    }
+
+    fun setCoachVoiceGender(gender: CoachVoiceGender) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val persona = uiState.value.profile.coachPersona
+        TacticalAudioHaptics.syncCoachPersonaProfile(persona, gender)
+        viewModelScope.launch {
+            repository.setCoachVoiceGender(gender)
+            ApexNotificationScheduler.setCoachVoiceGenderInPrefs(appContext, gender)
+            _dispatchBannerMessage.value = "Coach voice set to ${gender.label}"
+        }
+    }
+
+    fun previewCoachPersona(persona: CoachPersona, gender: CoachVoiceGender) {
+        if (!ApexMonetizationEngine.isPersonaUnlocked(persona, uiState.value.profile.apexPlanTier)) {
+            openProPaywall(ApexProFeatureGate.PREMIUM_COACH_PERSONAS)
+            return
+        }
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        TacticalAudioHaptics.previewCoachPersona(
+            context = appContext,
+            persona = persona,
+            gender = gender,
+            userName = uiState.value.profile.userFirstName
+        )
+        _dispatchBannerMessage.value = "Previewing ${persona.title} (${gender.label})..."
+    }
+
+    fun setAppThemeMode(mode: AppThemeMode) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.updateAppThemeMode(mode)
+            _dispatchBannerMessage.value = when (mode) {
+                AppThemeMode.SYSTEM -> "Appearance: Follow system theme"
+                AppThemeMode.LIGHT -> "Appearance: Clean Light Studio"
+                AppThemeMode.DARK -> "Appearance: Obsidian Dark"
+            }
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val snapshot = uiState.value.profile
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val json = ApexBackupManager.exportBackupJson(snapshot)
+                appContext.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(json.toByteArray(Charsets.UTF_8))
+                    stream.flush()
+                } ?: error("Could not open selected destination file.")
+                snapshot.workoutHistory.size to snapshot.exerciseLastLogs.size
+            }
+            withContext(Dispatchers.Main) {
+                _dispatchBannerMessage.value = result.fold(
+                    onSuccess = { (workouts, logs) ->
+                        "Backup saved ($workouts workouts, $logs lift logs)"
+                    },
+                    onFailure = { err ->
+                        "Backup export failed: ${err.message ?: "Unable to write file"}"
+                    }
+                )
+            }
+        }
+    }
+
+    fun restoreBackupFromUri(uri: Uri) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val raw = appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                    stream.bufferedReader(Charsets.UTF_8).readText()
+                } ?: error("Could not read selected backup file.")
+                val bundle = ApexBackupManager.parseBackupJson(raw).getOrThrow()
+                repository.applyRestoredBackup(bundle)
+                ApexNotificationScheduler.setCoachPersonaInPrefs(appContext, bundle.coachPersona)
+                ApexNotificationScheduler.setCoachVoiceGenderInPrefs(appContext, bundle.coachVoiceGender)
+                ApexNotificationScheduler.setAlarmSoundSourceInPrefs(appContext, bundle.alarmSoundSource)
+                ApexNotificationScheduler.setLoudAlarmModeInPrefs(appContext, bundle.loudAlarmModeEnabled)
+                ApexNotificationScheduler.setPersistentNagEnabledInPrefs(appContext, bundle.persistentAlarmNagEnabled)
+                ApexNotificationScheduler.setUse24HourClockInPrefs(appContext, bundle.use24HourClock)
+                ApexNotificationScheduler.setSnoozeMinutesInPrefs(appContext, bundle.alarmSnoozeMinutes)
+                bundle
+            }
+            withContext(Dispatchers.Main) {
+                _dispatchBannerMessage.value = result.fold(
+                    onSuccess = { bundle ->
+                        "Backup restored (${bundle.workoutHistory.size} workouts, ${bundle.exerciseLastLogs.size} lift logs)"
+                    },
+                    onFailure = { err ->
+                        "Restore failed: ${err.message ?: "Invalid backup file"}"
+                    }
+                )
+            }
+        }
+    }
+
+    fun clearExerciseCache(onCleared: (Long) -> Unit = {}) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch(Dispatchers.IO) {
+            val freed = GifImageLoader.clearExerciseCache(appContext)
+            val remaining = GifImageLoader.getDiskCacheSizeBytes(appContext)
+            withContext(Dispatchers.Main) {
+                onCleared(remaining)
+                _dispatchBannerMessage.value = if (freed > 0L) {
+                    "Cleared ${GifImageLoader.formatCacheSize(freed)} of cached exercise previews"
+                } else {
+                    "Exercise preview cache is already empty"
+                }
+            }
+        }
+    }
+
+    fun scheduleQuickBackgroundTestAlarm(delaySeconds: Int = 15) {
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        syncProfileRemindersToScheduler(uiState.value.profile)
+        val triggerAt = ApexNotificationScheduler.scheduleQuickTestAlarmInSeconds(
+            context = appContext,
+            delaySeconds = delaySeconds
+        )
+        _dispatchBannerMessage.value = if (triggerAt > 0L) {
+            "Background test armed! Leave the app or lock your phone — alarm rings in ${delaySeconds}s."
+        } else {
+            "Could not arm background test alarm. Check Exact Alarm permission below."
         }
     }
 
@@ -1388,14 +1877,408 @@ class ApexViewModel(
             profile.eveningReminderMinute,
             profile.eveningReminderEnabled
         )
+        ApexNotificationScheduler.setLoudAlarmModeInPrefs(appContext, profile.loudAlarmModeEnabled)
+        ApexNotificationScheduler.setPersistentNagEnabledInPrefs(appContext, profile.persistentAlarmNagEnabled)
+        ApexNotificationScheduler.setUse24HourClockInPrefs(appContext, profile.use24HourClock)
+        ApexNotificationScheduler.setSnoozeMinutesInPrefs(appContext, profile.alarmSnoozeMinutes)
+        ApexNotificationScheduler.setCustomAlarmToneInPrefs(
+            appContext,
+            profile.customAlarmToneUri,
+            profile.customAlarmToneTitle
+        )
+        ApexNotificationScheduler.setAlarmSoundSourceInPrefs(appContext, profile.alarmSoundSource)
+        ApexNotificationScheduler.setCoachPersonaInPrefs(appContext, profile.coachPersona)
+        ApexNotificationScheduler.setCoachVoiceGenderInPrefs(appContext, profile.coachVoiceGender)
     }
 
     fun testFireCheckpointDispatch(checkpoint: OperationalCheckpoint) {
-        val posted = ApexNotificationScheduler.dispatchOperationNotification(appContext, checkpoint)
+        syncProfileRemindersToScheduler(uiState.value.profile)
+        val posted = ApexNotificationScheduler.triggerAlarmOrNotification(appContext, checkpoint)
         _dispatchBannerMessage.value = if (posted) {
-            "Reminder sent: ${checkpoint.timeLabel} • ${checkpoint.title}"
+            if (uiState.value.profile.loudAlarmModeEnabled) {
+                "Ringing test alarm (${checkpoint.timeLabel})..."
+            } else {
+                "Reminder sent: ${checkpoint.timeLabel} • ${checkpoint.title}"
+            }
         } else {
             "Allow notifications to preview alerts (${checkpoint.timeLabel})"
+        }
+    }
+
+    fun recordWorkoutEffortFeedback(
+        workoutTitle: String,
+        targetMuscle: String,
+        rating: com.example.domain.WorkoutFeedbackRating
+    ): String {
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        val profile = uiState.value.profile
+        val group = com.example.domain.ExerciseResearchMatrix.inferMuscleGroup(workoutTitle, targetMuscle)
+        val currentEffective = com.example.domain.ExerciseResearchMatrix.resolveEffectiveLevel(
+            globalLevel = profile.experienceLevel,
+            muscleGroup = group,
+            perMuscleOverrides = profile.muscleDifficultyOverrides
+        )
+        val currentStreak = profile.muscleMasteryStreaks[group.id] ?: 0
+        val outcome = com.example.domain.ApexCoachIntelligence.evaluateMasteryAfterSession(
+            muscleGroup = group,
+            currentLevel = currentEffective,
+            currentStreak = currentStreak,
+            feedbackRating = rating
+        )
+        viewModelScope.launch {
+            repository.updateMuscleMasteryAndOverride(
+                muscleGroupId = group.id,
+                level = outcome.updatedLevel,
+                newStreakCount = outcome.newStreakCount,
+                feedbackNote = outcome.coachMessage
+            )
+            if (group == com.example.domain.MuscleGroupKey.FULL_BODY && outcome.updatedLevel != profile.experienceLevel) {
+                repository.updateExperienceLevel(outcome.updatedLevel)
+            }
+            _dispatchBannerMessage.value = outcome.coachMessage
+        }
+        return outcome.coachMessage
+    }
+
+    fun selectDailyReadiness(readiness: com.example.domain.DailyReadinessState) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.updateDailyReadiness(readiness)
+            _dispatchBannerMessage.value = "Today's coach tuned for ${readiness.shortLabel} readiness"
+        }
+    }
+
+    fun clearSessionPrEvents() {
+        _sessionPrEvents.value = emptyList()
+    }
+
+    fun recordExercisePerformanceLog(
+        exerciseName: String,
+        loadKg: Float,
+        repsOrSeconds: Int,
+        isTimedSeconds: Boolean
+    ) {
+        val normKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(exerciseName)
+        if (normKey.isBlank() || repsOrSeconds <= 0) return
+        val safeLoad = loadKg.coerceAtLeast(0f)
+        if (safeLoad > 0f) {
+            _sessionExerciseWeights.update { current ->
+                current + (normKey to safeLoad)
+            }
+        }
+        val profile = uiState.value.profile
+        val todayIso = repository.todayIso()
+        val existingPr = profile.exercisePrRecords[normKey]
+        val (updatedPr, breakthrough) = WorkoutPerformanceEngine.evaluateSetForPr(
+            exerciseName = exerciseName,
+            normalizedKey = normKey,
+            weightKg = safeLoad,
+            repsOrSeconds = repsOrSeconds,
+            isTimedSeconds = isTimedSeconds,
+            dateIso = todayIso,
+            existingPr = existingPr,
+            useMetricUnits = profile.useMetricUnits
+        )
+        if (breakthrough != null) {
+            _sessionPrEvents.update { existing ->
+                val withoutDup = existing.filterNot { it.normalizedKey == breakthrough.normalizedKey }
+                listOf(breakthrough) + withoutDup
+            }
+            TacticalAudioHaptics.triggerPrCelebrationVoice(
+                context = appContext,
+                exerciseName = exerciseName,
+                newBestLabel = breakthrough.newBestLabel,
+                userName = profile.userFirstName
+            )
+            _dispatchBannerMessage.value = "NEW PR • $exerciseName: ${breakthrough.newBestLabel} (${breakthrough.improvementTag})"
+        }
+        viewModelScope.launch {
+            repository.recordExerciseLastPerformance(
+                com.example.domain.ExerciseLastLog(
+                    normalizedKey = normKey,
+                    loadKg = safeLoad,
+                    repsOrSeconds = repsOrSeconds,
+                    isTimedSeconds = isTimedSeconds,
+                    dateIso = todayIso
+                )
+            )
+            if (!isTimedSeconds) {
+                repository.recordStrengthCurvePoint(
+                    com.example.domain.StrengthCurvePoint(
+                        dateIso = todayIso,
+                        exerciseKey = normKey,
+                        weightKg = safeLoad,
+                        reps = repsOrSeconds.coerceAtLeast(1),
+                        estimated1RmKg = com.example.domain.ApexRetentionEngines.estimate1RmKg(
+                            safeLoad,
+                            repsOrSeconds
+                        )
+                    )
+                )
+            }
+            if (updatedPr != null) {
+                repository.recordExercisePrRecord(updatedPr)
+            }
+        }
+    }
+
+    fun savePermanentExerciseSwap(originalExerciseName: String, replacementExerciseName: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val key = com.example.domain.ExerciseResearchMatrix.normalizeSwapKey(originalExerciseName)
+        viewModelScope.launch {
+            repository.savePermanentExerciseSwap(key, replacementExerciseName)
+            _dispatchBannerMessage.value = "Saved swap: Always use $replacementExerciseName"
+        }
+    }
+
+    fun clearPermanentExerciseSwaps() {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.clearPermanentExerciseSwaps()
+            _dispatchBannerMessage.value = "All saved exercise swaps reset to default"
+        }
+    }
+
+    fun completeChallengeRestDay(challengeId: String, dayNumber: Int, challengeTitle: String) {
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        viewModelScope.launch {
+            repository.markChallengeDayCompleted(challengeId, dayNumber)
+            val nowMs = System.currentTimeMillis()
+            repository.appendWorkoutHistoryRecord(
+                WorkoutHistoryRecord(
+                    id = "rest_${challengeId}_d${dayNumber}_$nowMs",
+                    dateIso = repository.todayIso(),
+                    epochMs = nowMs,
+                    title = "$challengeTitle • Day $dayNumber Recovery",
+                    durationMinutes = 8,
+                    setsCompleted = 1,
+                    estimatedKcal = 35
+                )
+            )
+            _dispatchBannerMessage.value = "Recovery logged — Day ${dayNumber + 1} is now unlocked!"
+        }
+    }
+
+    fun setAlarmDismissMission(mission: com.example.domain.AlarmDismissMission) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        ApexNotificationScheduler.setAlarmDismissMissionInPrefs(appContext, mission)
+        viewModelScope.launch {
+            repository.updateAlarmDismissMission(mission)
+            _dispatchBannerMessage.value = "Wake-up alarm mission: ${mission.title}"
+        }
+    }
+
+    fun saveCustomGoToMeal(
+        name: String,
+        proteinGrams: Int,
+        caloriesKcal: Int,
+        mealSlot: String
+    ) {
+        val cleanName = name.trim().take(38)
+        if (cleanName.isBlank()) return
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        val meal = com.example.domain.SavedGoToMeal(
+            id = "meal_${System.currentTimeMillis()}",
+            name = cleanName,
+            proteinGrams = proteinGrams.coerceIn(0, 250),
+            caloriesKcal = caloriesKcal.coerceIn(0, 3000),
+            mealSlot = mealSlot.ifBlank { "Meal" }
+        )
+        viewModelScope.launch {
+            repository.saveGoToMeal(meal)
+            _dispatchBannerMessage.value = "Saved go-to meal: ${meal.name} (${meal.proteinGrams}g P)"
+        }
+    }
+
+    fun deleteGoToMeal(mealId: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.deleteGoToMeal(mealId)
+        }
+    }
+
+    fun logSavedGoToMeal(meal: com.example.domain.SavedGoToMeal) {
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        val floor = uiState.value.gapReport.dailyProteinFloorGrams
+        viewModelScope.launch {
+            repository.recordFoodIntakeDelta(
+                foodId = meal.id,
+                proteinDelta = meal.proteinGrams,
+                caloriesDelta = meal.caloriesKcal,
+                itemCountDelta = 1,
+                dailyFloorGrams = floor
+            )
+            _dispatchBannerMessage.value = "Logged ${meal.name} (+${meal.proteinGrams}g P • ${meal.caloriesKcal} kcal)"
+        }
+    }
+
+    fun logProteinGapSuggestion(suggestion: com.example.domain.ProteinGapSuggestion) {
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        val floor = uiState.value.gapReport.dailyProteinFloorGrams
+        viewModelScope.launch {
+            repository.recordFoodIntakeDelta(
+                foodId = suggestion.id,
+                proteinDelta = suggestion.proteinGrams,
+                caloriesDelta = suggestion.caloriesKcal,
+                itemCountDelta = 1,
+                dailyFloorGrams = floor
+            )
+            _dispatchBannerMessage.value = "Protein gap closed: +${suggestion.proteinGrams}g (${suggestion.title})"
+        }
+    }
+
+    fun importProgressPhotoFromUri(uri: android.net.Uri, label: String = "") {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        val currentWeight = uiState.value.profile.bodyweightKg
+        viewModelScope.launch {
+            val saved = repository.addProgressPhotoFromUri(
+                uri = uri,
+                weightKg = currentWeight,
+                label = label.ifBlank { repository.todayIso() }
+            )
+            _dispatchBannerMessage.value = if (saved != null) {
+                "Progress photo saved privately on device (${saved.dateIso})"
+            } else {
+                "Could not import selected photo"
+            }
+        }
+    }
+
+    fun deleteProgressPhoto(photoId: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.deleteProgressPhoto(photoId)
+            _dispatchBannerMessage.value = "Progress photo removed"
+        }
+    }
+
+    fun activateWeeklyStreakFreeze() {
+        val profile = uiState.value.profile
+        val todayIso = repository.todayIso()
+        if (!com.example.domain.Sprint3IntelligenceEngine.isWeeklyStreakFreezeAvailable(profile.lastStreakFreezeIso, todayIso)) {
+            val daysLeft = com.example.domain.Sprint3IntelligenceEngine.daysUntilNextStreakFreeze(profile.lastStreakFreezeIso, todayIso)
+            _dispatchBannerMessage.value = "Weekly Streak Freeze refills in $daysLeft day${if (daysLeft == 1) "" else "s"}"
+            return
+        }
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        viewModelScope.launch {
+            repository.activateWeeklyStreakFreeze(todayIso)
+            _dispatchBannerMessage.value = "Streak Freeze armed for today — your streak is protected"
+        }
+    }
+
+    fun consumeDailyEnergyOrOpenPaywall(amount: Int = 1): Boolean {
+        return true
+    }
+
+    fun openProPaywall(highlightedFeature: ApexProFeatureGate? = null) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        _paywallHighlightedFeature.value = highlightedFeature
+        _paywallVisible.value = true
+        billingManager.clearStatusMessage()
+        billingManager.startConnection()
+    }
+
+    fun dismissProPaywall(markOnboardingSeen: Boolean = false) {
+        _paywallVisible.value = false
+        _paywallHighlightedFeature.value = null
+        billingManager.clearStatusMessage()
+        val profile = uiState.value.profile
+        val needsPersonaRevert = !profile.apexPlanTier.isPro &&
+            !com.example.domain.ApexMonetizationEngine.isPersonaUnlocked(profile.coachPersona, profile.apexPlanTier)
+        val needsMissionRevert = !profile.apexPlanTier.isPro &&
+            !com.example.domain.ApexMonetizationEngine.isAlarmMissionUnlocked(profile.alarmDismissMission, profile.apexPlanTier)
+        viewModelScope.launch {
+            if (markOnboardingSeen) {
+                repository.setHasSeenOnboardingPaywall(true)
+            }
+            if (needsPersonaRevert) {
+                val safePersona = com.example.domain.ApexMonetizationEngine.fallbackFreePersona(profile.coachPersona)
+                TacticalAudioHaptics.syncCoachPersonaProfile(safePersona, profile.coachVoiceGender)
+                repository.setCoachPersona(safePersona)
+                ApexNotificationScheduler.setCoachPersonaInPrefs(appContext, safePersona)
+                _dispatchBannerMessage.value =
+                    "Active coach set to ${safePersona.title} (Free) — upgrade anytime to unlock all 5 voices"
+            }
+            if (needsMissionRevert) {
+                ApexNotificationScheduler.setAlarmDismissMissionInPrefs(
+                    appContext,
+                    com.example.domain.AlarmDismissMission.STANDARD_TAP
+                )
+                repository.updateAlarmDismissMission(com.example.domain.AlarmDismissMission.STANDARD_TAP)
+            }
+        }
+    }
+
+    fun launchBillingPurchase(activity: android.app.Activity, option: ApexBillingPlanOption) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        billingManager.launchPurchaseFlow(activity, option)
+    }
+
+    fun restoreBillingPurchases() {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        billingManager.refreshOwnedPurchases(showFeedbackIfNone = true)
+    }
+
+    fun recordSmartReviewPromptShown() {
+        viewModelScope.launch {
+            repository.recordReviewPromptDisplayed(System.currentTimeMillis())
+        }
+    }
+
+    fun addBodyMeasurementEntry(
+        waistCm: Float,
+        chestCm: Float,
+        armsCm: Float,
+        thighsCm: Float
+    ) {
+        if (waistCm <= 0f) return
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        viewModelScope.launch {
+            val todayIso = repository.todayIso()
+            val entry = com.example.domain.BodyMeasurementEntry(
+                id = "tape_${System.currentTimeMillis()}",
+                dateIso = todayIso,
+                waistCm = waistCm,
+                chestCm = chestCm,
+                armsCm = armsCm,
+                thighsCm = thighsCm
+            )
+            repository.addBodyMeasurementEntry(entry)
+            _dispatchBannerMessage.value = "Body tape measurements logged ($todayIso)"
+        }
+    }
+
+    fun deleteBodyMeasurementEntry(entryId: String) {
+        TacticalAudioHaptics.triggerClickPulse(appContext)
+        viewModelScope.launch {
+            repository.deleteBodyMeasurementEntry(entryId)
+            _dispatchBannerMessage.value = "Measurement entry removed"
+        }
+    }
+
+    fun logStrengthCurvePoint(
+        exerciseName: String,
+        weightKg: Float,
+        reps: Int
+    ) {
+        val cleanName = exerciseName.trim()
+        if (cleanName.isBlank()) return
+        TacticalAudioHaptics.triggerSetLoggedPulse(appContext)
+        viewModelScope.launch {
+            val todayIso = repository.todayIso()
+            val normalizedKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(cleanName)
+            val est1Rm = com.example.domain.ApexRetentionEngines.estimate1RmKg(weightKg, reps)
+            repository.recordStrengthCurvePoint(
+                com.example.domain.StrengthCurvePoint(
+                    dateIso = todayIso,
+                    exerciseKey = normalizedKey,
+                    weightKg = weightKg,
+                    reps = reps.coerceAtLeast(1),
+                    estimated1RmKg = est1Rm
+                )
+            )
+            _dispatchBannerMessage.value = "Strength point saved for $cleanName"
         }
     }
 

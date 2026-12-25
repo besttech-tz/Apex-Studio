@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Apex Protocol"
+rootProject.name = "Apex Coach"
 
 include(":app")

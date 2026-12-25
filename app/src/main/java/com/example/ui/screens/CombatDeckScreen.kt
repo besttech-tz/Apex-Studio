@@ -33,32 +33,54 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -90,56 +112,87 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.local.TrainingEnvironment
 import com.example.domain.ApexCoachMovementSpec
+import com.example.domain.ChallengeDayPlan
+import com.example.domain.ChallengeRoadmapEngine
 import com.example.domain.CoachTruthAndSplitAdvisor
 import com.example.domain.CombatDaySpec
 import com.example.domain.CombatExerciseSpec
 import com.example.domain.CombatSplitCatalog
 import com.example.domain.BiologicalSex
 import com.example.domain.ExerciseAnimationType
+import com.example.domain.ExerciseResearchMatrix
 import com.example.domain.ExperienceLevel
 import com.example.domain.HomeWorkoutCatalog
 import com.example.domain.HomeWorkoutPlan
 import com.example.domain.PersonalTrainingBlueprint
 import com.example.domain.ProgressiveLoadEngine
 import com.example.domain.QuickStrikeWorkout
+import com.example.domain.ResearchedMove
 import com.example.domain.SessionStageType
+import com.example.domain.SwapReasonCategory
+import com.example.domain.WorkoutFeedbackRating
 import com.example.domain.WeeklySchedulePlanner
+import com.example.domain.CoachPersona
+import com.example.domain.GhostTargetAdvice
+import com.example.domain.PrBreakthroughEvent
 import com.example.domain.WorkoutAudioCoachMode
 import com.example.domain.WorkoutIntensityMode
+import com.example.domain.WorkoutPerformanceEngine
+import com.example.domain.WorkoutTimeBudget
 import com.example.system.TacticalAudioHaptics
+import com.example.system.VictoryCardSummary
+import com.example.system.VictoryShareCardRenderer
 import com.example.system.WorkoutMusicEngine
 import com.example.ui.ApexUiState
 import com.example.ui.MidwayWorkoutSnapshot
 import com.example.ui.RestTimerState
 import com.example.ui.WorkoutLaunchMode
 import com.example.ui.WorkoutOriginPage
-import com.example.ui.components.AnimatedWorkoutCharacter
 import com.example.ui.components.CompactMusicPill
+import com.example.ui.components.ExerciseGifStage
 import com.example.ui.components.ExerciseMasteryCoachDialog
 import com.example.ui.components.FitnessAtmosphericContainer
 import com.example.ui.components.FramedStatCapsule
-import com.example.ui.components.HeroMovementAnimationContainer
+import com.example.ui.components.PlateCalculatorAndWarmupDialog
+import com.example.ui.components.ReplaceExerciseFullModal
 import com.example.ui.components.WorkoutCoverResolver
 import com.example.ui.components.WorkoutIntensitySelectorBar
+import com.example.ui.components.WorkoutMusicPlayerSheet
 import com.example.ui.components.WorkoutMusicStudioCard
+import com.example.ui.components.WorkoutSettingsSheet
 import com.example.ui.components.resolveLiveCoachGuide
 import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.EmeraldSuccessLight
+import com.example.ui.theme.EnergeticOrangeLight
+import com.example.ui.theme.HairlineBorderStrong
+import com.example.ui.theme.HazardCrimsonDim
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.IsApexDarkTheme
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
 import com.example.ui.theme.NominalGreen
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.TextMutedSlate
+import com.example.ui.theme.PrimaryActionBlue
 import com.example.ui.theme.PureWhiteCard
 import com.example.ui.theme.RoyalBlue
+import com.example.ui.theme.RoyalBlueDark
 import com.example.ui.theme.RoyalBlueSoft
+import com.example.ui.theme.SoftPillSurface
 import com.example.ui.theme.SoftSurfaceTint
+import com.example.ui.theme.SubtleDivider
 import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
 import com.example.ui.theme.TimerAmber
+import com.example.ui.theme.TimerAmberLight
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val ExerciseTitleDark = Color(0xFF0F172A)
-private val BorderMuted = CardBorderLight
+private val ExerciseTitleDark: Color get() = TextPrimarySlate
+private val BorderMuted: Color get() = CardBorderLight
 
 enum class ActiveSessionState {
     WORKOUT_HUB,
@@ -232,9 +285,39 @@ fun CombatDeckScreen(
     onResumeMidwayFromHub: () -> Unit = {},
     onRestartMidwayFromHub: () -> Unit = {},
     onCompleteMidwayFromHub: () -> Unit = {},
+    onRecordWorkoutFeedback: (String, String, WorkoutFeedbackRating) -> String = { _, _, _ -> "" },
+    onRecordExercisePerformance: (String, Float, Int, Boolean) -> Unit = { _, _, _, _ -> },
+    sessionExerciseWeights: Map<String, Float> = emptyMap(),
+    onUpdateSessionExerciseWeightKg: (String, Float) -> Unit = { _, _ -> },
+    onRecordLiveSetCompleted: ((String, String, Int, Float) -> Unit)? = null,
+    onSavePermanentExerciseSwap: (String, String) -> Unit = { _, _ -> },
+    onCompleteChallengeRestDay: (String, Int, String) -> Unit = { _, _, _ -> },
+    sessionPrEvents: List<PrBreakthroughEvent> = emptyList(),
+    onClearSessionPrEvents: () -> Unit = {},
+    onRecordSmartReviewPromptShown: () -> Unit = {},
+    onLiveWorkoutActiveChanged: (Boolean) -> Unit = {},
+    onConsumeDailyEnergyOrOpenPaywall: (Int) -> Boolean = { true },
+    onOpenProPaywallForFeature: (com.example.domain.ApexProFeatureGate) -> Unit = {},
     onNavigateBackHome: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var sessionSwapsUsedCount by rememberSaveable(uiState.activeQuickStrike?.id ?: uiState.activeCombatDay.dayIndex) {
+        mutableIntStateOf(0)
+    }
+    fun tryConsumeSessionSwap(): Boolean {
+        if (com.example.domain.ApexMonetizationEngine.isSwapAllowedForSession(
+                swapsUsedInSession = sessionSwapsUsedCount,
+                activeTier = uiState.profile.apexPlanTier
+            )
+        ) {
+            if (!uiState.profile.apexPlanTier.isPro) {
+                sessionSwapsUsedCount += 1
+            }
+            return true
+        }
+        onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.UNLIMITED_ENERGY_AND_PROGRESSION)
+        return false
+    }
     val context = LocalContext.current
     val quickStrike: QuickStrikeWorkout? = uiState.activeQuickStrike
     val challengeTotalDays = quickStrike?.resolvedChallengeDays ?: 0
@@ -268,7 +351,21 @@ fun CombatDeckScreen(
     }
 
     val sessionKey = quickStrike?.id ?: sessionDay.id
-    val expLevel = uiState.profile.experienceLevel
+    val rawGlobalExpLevel = uiState.profile.experienceLevel
+    val activeDayMuscleGroup = remember(sessionDay.title, quickStrike?.title, quickStrike?.subtitle) {
+        com.example.domain.ExerciseResearchMatrix.inferMuscleGroup(
+            quickStrike?.title ?: sessionDay.title,
+            quickStrike?.subtitle ?: ""
+        )
+    }
+    val expLevel = remember(rawGlobalExpLevel, uiState.profile.muscleDifficultyOverrides, activeDayMuscleGroup) {
+        com.example.domain.ExerciseResearchMatrix.resolveEffectiveLevel(
+            globalLevel = rawGlobalExpLevel,
+            muscleGroup = activeDayMuscleGroup,
+            perMuscleOverrides = uiState.profile.muscleDifficultyOverrides
+        )
+    }
+    val dailyReadiness = uiState.profile.dailyReadiness
     val intensityMode = uiState.profile.workoutIntensity
     val activeTrackWeek = uiState.fourWeekTrack.activeViewedWeek
     val daysPerWeek = uiState.profile.weeklyFrequency.daysCount
@@ -290,62 +387,168 @@ fun CombatDeckScreen(
 
     val activeEnvironment = uiState.profile.trainingEnvironment
     val includeWarmupStretch = uiState.profile.includeWarmupAndStretch
-    val allQuickStrikeSpecs = remember(quickStrike) {
-        quickStrike?.exercises?.mapIndexed { idx, qsSpec -> qsSpec.toCombatExerciseSpec(idx) }.orEmpty()
+    val isOverweightOrObese = remember(uiState.profile.currentBfBracket, uiState.profile.selectedStartingShapeCardId) {
+        val bracketId = uiState.profile.currentBfBracket.id.lowercase()
+        val shapeId = uiState.profile.selectedStartingShapeCardId.lowercase()
+        "30" in bracketId || "32" in bracketId || "high_bf" in shapeId || "overweight" in shapeId
     }
-    val warmupSpecs = remember(quickStrike, allQuickStrikeSpecs, sessionDay, includeWarmupStretch, expLevel, activeEnvironment) {
+    val perMuscleOverrides = uiState.profile.muscleDifficultyOverrides
+    val permanentSwaps = uiState.profile.permanentExerciseSwaps
+
+    val challengeRoadmap: List<ChallengeDayPlan> = remember(
+        quickStrike,
+        activeEnvironment,
+        challengeLevel,
+        isOverweightOrObese,
+        perMuscleOverrides,
+        permanentSwaps
+    ) {
+        if (quickStrike != null) {
+            ChallengeRoadmapEngine.buildChallengeRoadmap(
+                workout = quickStrike,
+                environment = activeEnvironment,
+                globalLevel = challengeLevel,
+                isOverweightOrObese = isOverweightOrObese,
+                perMuscleOverrides = perMuscleOverrides,
+                permanentSwaps = permanentSwaps
+            )
+        } else {
+            emptyList()
+        }
+    }
+    val activeChallengeDayPlan: ChallengeDayPlan? = remember(challengeRoadmap, selectedChallengeDay) {
+        if (challengeRoadmap.isEmpty()) null
+        else challengeRoadmap.getOrElse((selectedChallengeDay - 1).coerceIn(0, challengeRoadmap.lastIndex)) {
+            challengeRoadmap.first()
+        }
+    }
+    val isSelectedChallengeDayUnlocked = remember(isMultiDayChallenge, selectedChallengeDay, completedChallengeDays) {
+        !isMultiDayChallenge || ChallengeRoadmapEngine.isChallengeDayUnlocked(selectedChallengeDay, completedChallengeDays)
+    }
+
+    val activeQuickStrikeRawSpecs: List<ApexCoachMovementSpec> = remember(quickStrike, activeChallengeDayPlan) {
+        activeChallengeDayPlan?.exercises ?: quickStrike?.exercises.orEmpty()
+    }
+    val allQuickStrikeSpecs = remember(activeQuickStrikeRawSpecs) {
+        activeQuickStrikeRawSpecs.mapIndexed { idx, qsSpec -> qsSpec.toCombatExerciseSpec(idx) }
+    }
+    val warmupSpecs = remember(quickStrike, activeQuickStrikeRawSpecs, allQuickStrikeSpecs, sessionDay, includeWarmupStretch, expLevel, activeEnvironment) {
         when {
-            quickStrike != null -> allQuickStrikeSpecs.filterIndexed { idx, _ ->
-                inferQuickStrikeStage(quickStrike.exercises[idx].stationBadge) == SessionStageType.PRE_WARMUP
-            }
             !includeWarmupStretch -> emptyList()
+            quickStrike != null -> allQuickStrikeSpecs.filterIndexed { idx, _ ->
+                inferQuickStrikeStage(activeQuickStrikeRawSpecs[idx].stationBadge) == SessionStageType.PRE_WARMUP
+            }
             else -> CoachTruthAndSplitAdvisor.getPreWorkoutWarmupSpecs(sessionDay, expLevel, activeEnvironment)
         }
     }
-    val mainSpecs = remember(quickStrike, allQuickStrikeSpecs, sessionDay) {
+    val mainSpecs = remember(quickStrike, activeQuickStrikeRawSpecs, allQuickStrikeSpecs, sessionDay, activeEnvironment, expLevel, permanentSwaps) {
         if (quickStrike != null) {
             val mainOnly = allQuickStrikeSpecs.filterIndexed { idx, _ ->
-                inferQuickStrikeStage(quickStrike.exercises[idx].stationBadge) == SessionStageType.MAIN_WORKOUT
+                inferQuickStrikeStage(activeQuickStrikeRawSpecs[idx].stationBadge) == SessionStageType.MAIN_WORKOUT
             }
             mainOnly.ifEmpty { allQuickStrikeSpecs }
         } else {
-            sessionDay.exercises
+            sessionDay.exercises.map { spec ->
+                val savedName = permanentSwaps[ExerciseResearchMatrix.normalizeSwapKey(spec.name)]
+                if (savedName.isNullOrBlank()) {
+                    spec
+                } else {
+                    val match = ExerciseResearchMatrix.buildReasonBasedSwaps(
+                        exerciseName = spec.name,
+                        targetMuscle = spec.primaryMuscle.ifBlank { spec.targetMuscle },
+                        environment = activeEnvironment,
+                        level = expLevel,
+                        animationType = inferGymAnimationForSpec(spec, 0, sessionDay.dayIndex),
+                        defaultLoadKg = spec.defaultLoadKg,
+                        formCue = spec.executionCue
+                    ).firstOrNull { it.name.equals(savedName, ignoreCase = true) }
+                    if (match != null) {
+                        spec.copy(
+                            name = match.name,
+                            modalityTag = match.modality,
+                            executionCue = match.formCue,
+                            defaultLoadKg = if (match.isBodyweight || activeEnvironment == TrainingEnvironment.HOME) 0f else spec.defaultLoadKg * match.loadMultiplier
+                        )
+                    } else {
+                        spec.copy(name = savedName)
+                    }
+                }
+            }
         }
     }
-    val stretchSpecs = remember(quickStrike, allQuickStrikeSpecs, sessionDay, includeWarmupStretch) {
+    val stretchSpecs = remember(quickStrike, activeQuickStrikeRawSpecs, allQuickStrikeSpecs, sessionDay, includeWarmupStretch) {
         when {
-            quickStrike != null -> allQuickStrikeSpecs.filterIndexed { idx, _ ->
-                inferQuickStrikeStage(quickStrike.exercises[idx].stationBadge) == SessionStageType.POST_STRETCH
-            }
             !includeWarmupStretch -> emptyList()
+            quickStrike != null -> allQuickStrikeSpecs.filterIndexed { idx, _ ->
+                inferQuickStrikeStage(activeQuickStrikeRawSpecs[idx].stationBadge) == SessionStageType.POST_STRETCH
+            }
             else -> CoachTruthAndSplitAdvisor.getPostWorkoutStretchSpecs(sessionDay)
         }
     }
 
-    val playlist: List<SessionPlaylistItem> = remember(quickStrike, allQuickStrikeSpecs, warmupSpecs, mainSpecs, stretchSpecs) {
+    var customMainOrderIds by remember(sessionKey) { mutableStateOf<List<String>>(emptyList()) }
+    var removedMainIds by remember(sessionKey) { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedTimeBudget by remember(sessionKey) { mutableStateOf(WorkoutTimeBudget.FULL_PLAN) }
+    var showPlateCalculatorDialog by remember { mutableStateOf(false) }
+
+    val effectiveMainSpecs = remember(mainSpecs, customMainOrderIds, removedMainIds, selectedTimeBudget) {
+        val visible = mainSpecs.filterNot { it.id in removedMainIds }.ifEmpty { mainSpecs }
+        val orderedList = if (customMainOrderIds.isEmpty()) {
+            visible
+        } else {
+            val byId = visible.associateBy { it.id }
+            val ordered = customMainOrderIds.mapNotNull { byId[it] }
+            val extras = visible.filterNot { it.id in customMainOrderIds }
+            ordered + extras
+        }
+        WorkoutPerformanceEngine.reshapeExercisesForBudget(orderedList, selectedTimeBudget)
+    }
+
+    val playlist: List<SessionPlaylistItem> = remember(quickStrike, activeQuickStrikeRawSpecs, allQuickStrikeSpecs, warmupSpecs, effectiveMainSpecs, stretchSpecs) {
         if (quickStrike != null) {
-            val stages = quickStrike.exercises.map { inferQuickStrikeStage(it.stationBadge) }
-            val countsByStage = stages.groupingBy { it }.eachCount()
-            val seenByStage = mutableMapOf<SessionStageType, Int>()
-            allQuickStrikeSpecs.mapIndexed { idx, s ->
-                val st = stages[idx]
-                val localIdx = seenByStage.getOrDefault(st, 0)
-                seenByStage[st] = localIdx + 1
-                SessionPlaylistItem(
-                    stageType = st,
-                    stageLocalIndex = localIdx,
-                    stageTotalCount = countsByStage[st] ?: 1,
-                    spec = s,
-                    quickStrikeIndex = idx
-                )
+            val rawIndexById = allQuickStrikeSpecs.mapIndexed { idx, spec -> spec.id to idx }.toMap()
+            buildList {
+                warmupSpecs.forEachIndexed { idx, s ->
+                    add(
+                        SessionPlaylistItem(
+                            stageType = SessionStageType.PRE_WARMUP,
+                            stageLocalIndex = idx,
+                            stageTotalCount = warmupSpecs.size,
+                            spec = s,
+                            quickStrikeIndex = rawIndexById[s.id] ?: idx
+                        )
+                    )
+                }
+                effectiveMainSpecs.forEachIndexed { idx, s ->
+                    add(
+                        SessionPlaylistItem(
+                            stageType = SessionStageType.MAIN_WORKOUT,
+                            stageLocalIndex = idx,
+                            stageTotalCount = effectiveMainSpecs.size,
+                            spec = s,
+                            quickStrikeIndex = rawIndexById[s.id] ?: idx
+                        )
+                    )
+                }
+                stretchSpecs.forEachIndexed { idx, s ->
+                    add(
+                        SessionPlaylistItem(
+                            stageType = SessionStageType.POST_STRETCH,
+                            stageLocalIndex = idx,
+                            stageTotalCount = stretchSpecs.size,
+                            spec = s,
+                            quickStrikeIndex = rawIndexById[s.id] ?: idx
+                        )
+                    )
+                }
             }
         } else {
             buildList {
                 warmupSpecs.forEachIndexed { idx, s ->
                     add(SessionPlaylistItem(SessionStageType.PRE_WARMUP, idx, warmupSpecs.size, s))
                 }
-                mainSpecs.forEachIndexed { idx, s ->
-                    add(SessionPlaylistItem(SessionStageType.MAIN_WORKOUT, idx, mainSpecs.size, s))
+                effectiveMainSpecs.forEachIndexed { idx, s ->
+                    add(SessionPlaylistItem(SessionStageType.MAIN_WORKOUT, idx, effectiveMainSpecs.size, s))
                 }
                 stretchSpecs.forEachIndexed { idx, s ->
                     add(SessionPlaylistItem(SessionStageType.POST_STRETCH, idx, stretchSpecs.size, s))
@@ -403,6 +606,12 @@ fun CombatDeckScreen(
     var totalRestMillis by rememberSaveable(sessionKey) {
         mutableLongStateOf(60_000L)
     }
+    var restEndRealtimeMs by rememberSaveable(sessionKey) {
+        mutableLongStateOf(0L)
+    }
+    var pausedRestRemainingMs by rememberSaveable(sessionKey) {
+        mutableLongStateOf(-1L)
+    }
     var totalCompletedSetsCount by rememberSaveable(sessionKey) {
         mutableIntStateOf(initialMidwayMatch?.totalCompletedSetsCount ?: 0)
     }
@@ -411,6 +620,15 @@ fun CombatDeckScreen(
     }
     var hasRecordedDayAdvance by rememberSaveable(sessionKey) {
         mutableStateOf(false)
+    }
+    var hasCompletedSessionKickoff by rememberSaveable(sessionKey) {
+        mutableStateOf(initialMidwayMatch != null)
+    }
+    var needsExercisePreview by rememberSaveable(sessionKey) {
+        mutableStateOf(initialMidwayMatch == null)
+    }
+    var previewTriggerNonce by rememberSaveable(sessionKey) {
+        mutableIntStateOf(0)
     }
     var handledLaunchNonce by rememberSaveable {
         mutableLongStateOf(uiState.workoutLaunchNonce)
@@ -426,7 +644,18 @@ fun CombatDeckScreen(
             initialMidwayMatch?.swappedVariantsMap?.let { putAll(it) }
         }
     }
+    val customReplacedVariantMap = remember(sessionKey) {
+        mutableStateMapOf<String, ExerciseFallbackVariant>()
+    }
+    val localSessionWeights = remember(sessionKey) {
+        mutableStateMapOf<String, Float>()
+    }
     var swapSheetTarget by remember { mutableStateOf<Pair<CombatExerciseSpec, Int>?>(null) }
+    var showMusicSheet by remember { mutableStateOf(false) }
+    var showWorkoutSettingsSheet by remember { mutableStateOf(false) }
+    var forceTimedModeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var customRestSecondsOverride by rememberSaveable { mutableStateOf<Int?>(null) }
+    var prepTimerSeconds by rememberSaveable { mutableIntStateOf(6) }
 
     LaunchedEffect(uiState.workoutLaunchNonce, uiState.workoutLaunchMode, sessionKey) {
         if (handledLaunchNonce != uiState.workoutLaunchNonce) {
@@ -446,6 +675,7 @@ fun CombatDeckScreen(
                         handledLaunchNonce = uiState.workoutLaunchNonce
                         completedDaySnapshot = null
                         hasRecordedDayAdvance = false
+                        hasCompletedSessionKickoff = true
                         if (snap != null) {
                             fallbackIndexMap.clear()
                             fallbackIndexMap.putAll(snap.swappedVariantsMap)
@@ -454,6 +684,7 @@ fun CombatDeckScreen(
                             totalCompletedSetsCount = snap.totalCompletedSetsCount
                             totalAccumulatedVolumeKg = snap.totalAccumulatedVolumeKg
                         }
+                        needsExercisePreview = false
                         sessionState = ActiveSessionState.ACTIVE_SET
                     }
                 }
@@ -461,11 +692,14 @@ fun CombatDeckScreen(
                     handledLaunchNonce = uiState.workoutLaunchNonce
                     completedDaySnapshot = null
                     hasRecordedDayAdvance = false
+                    hasCompletedSessionKickoff = false
                     fallbackIndexMap.clear()
                     currentPlaylistIndex = 0
                     currentSetNumber = 1
                     totalCompletedSetsCount = 0
                     totalAccumulatedVolumeKg = 0f
+                    needsExercisePreview = true
+                    previewTriggerNonce += 1
                     sessionState = ActiveSessionState.ACTIVE_SET
                 }
             }
@@ -494,27 +728,49 @@ fun CombatDeckScreen(
         }
     }
 
+    fun otherMainExerciseNamesFor(targetSpecId: String): Set<String> = buildSet {
+        playlist.forEach { item ->
+            if (item.spec.id != targetSpecId) {
+                add(item.spec.name)
+            }
+        }
+        val currentNameNorm = playlist.firstOrNull { it.spec.id == targetSpecId }
+            ?.spec?.name?.let { ExerciseResearchMatrix.normalizeSwapKey(it) }
+        challengeRoadmap.forEach { dayPlan ->
+            dayPlan.exercises.forEach { ex ->
+                if (ex.id != targetSpecId && ExerciseResearchMatrix.normalizeSwapKey(ex.name) != currentNameNorm) {
+                    add(ex.name)
+                }
+            }
+        }
+    }
+
     fun resolveVariantsForItem(item: SessionPlaylistItem): List<ExerciseFallbackVariant> {
+        val excludedOthers = otherMainExerciseNamesFor(item.spec.id)
         return when {
             quickStrike != null -> {
-                val qsIdx = item.quickStrikeIndex.coerceIn(0, (quickStrike.exercises.size - 1).coerceAtLeast(0))
-                val qsSpec = quickStrike.exercises[qsIdx]
-                if (item.stageType == SessionStageType.MAIN_WORKOUT) {
-                    buildQuickStrikeVariantsList(
+                val qsIdx = item.quickStrikeIndex.coerceIn(0, (activeQuickStrikeRawSpecs.size - 1).coerceAtLeast(0))
+                val qsSpec = activeQuickStrikeRawSpecs.getOrNull(qsIdx)
+                if (qsSpec != null && item.stageType == SessionStageType.MAIN_WORKOUT) {
+                    buildReasonPoweredVariantsForQuickStrike(
                         qsSpec = qsSpec,
-                        challengeLevel = challengeLevel
-                    ).map { scaleVariantForChallengeDay(it) }
-                } else {
+                        environment = activeEnvironment,
+                        challengeLevel = challengeLevel,
+                        excludedExerciseNames = excludedOthers
+                    )
+                } else if (qsSpec != null) {
                     listOf(
                         buildQuickStrikeVariant(
                             qsSpec = qsSpec,
                             challengeLevel = challengeLevel
                         )
                     )
+                } else {
+                    listOf(buildWarmupOrStretchVariant(item.spec, item.stageType))
                 }
             }
             item.stageType != SessionStageType.MAIN_WORKOUT -> listOf(buildWarmupOrStretchVariant(item.spec, item.stageType))
-            else -> buildFallbackVariantsFor(
+            else -> buildReasonPoweredVariantsForScheduled(
                 spec = item.spec,
                 index = item.stageLocalIndex,
                 dayIndex = sessionDay.dayIndex,
@@ -525,9 +781,28 @@ fun CombatDeckScreen(
                 daysPerWeek = daysPerWeek,
                 trackWeekOverride = activeTrackWeek,
                 intensityMode = intensityMode,
-                environment = activeEnvironment
+                environment = activeEnvironment,
+                excludedExerciseNames = excludedOthers
             )
         }
+    }
+
+    LaunchedEffect(playlist, activeEnvironment, sessionState) {
+        if (sessionState == ActiveSessionState.WORKOUT_HUB) return@LaunchedEffect
+        val pairs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            playlist.map { item ->
+                val custom = customReplacedVariantMap[item.spec.id]
+                if (custom != null) {
+                    custom.name to custom.animationType
+                } else {
+                    val vList = resolveVariantsForItem(item)
+                    val idx = fallbackIndexMap[item.spec.id] ?: 0
+                    val chosen = vList[idx % vList.size]
+                    chosen.name to chosen.animationType
+                }
+            }
+        }
+        com.example.system.ExerciseAnimationMediaResolver.prefetchWorkoutExercises(context, pairs)
     }
 
     val activeVarIdx = fallbackIndexMap[activeEx.id] ?: defaultFallbackIndex
@@ -535,6 +810,7 @@ fun CombatDeckScreen(
         activeEx.id,
         activeItem.stageType,
         quickStrike,
+        challengeRoadmap,
         challengeLevel,
         selectedChallengeDay,
         expLevel,
@@ -548,8 +824,12 @@ fun CombatDeckScreen(
     ) {
         resolveVariantsForItem(activeItem)
     }
-    val baseActiveVar = activeVariants[activeVarIdx % activeVariants.size]
-    val manualOffsetKg = progressionOffsets[activeEx.id] ?: 0f
+    val baseActiveVar = customReplacedVariantMap[activeEx.id]
+        ?: activeVariants[activeVarIdx % activeVariants.size]
+    val baseNormExerciseKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(baseActiveVar.name)
+    val sessionWeightOverrideForBase = sessionExerciseWeights[baseNormExerciseKey]
+        ?: localSessionWeights[baseNormExerciseKey]
+    val manualOffsetKg = if (sessionWeightOverrideForBase != null) 0f else (progressionOffsets[activeEx.id] ?: 0f)
     val adjustedBaseLoadKg = if (baseActiveVar.isBodyweight) {
         0f
     } else {
@@ -566,6 +846,8 @@ fun CombatDeckScreen(
         uiState.profile.biologicalSex,
         uiState.profile.completedWorkoutsCount,
         manualOffsetKg,
+        sessionWeightOverrideForBase,
+        uiState.profile.exerciseLastLogs,
         daysPerWeek,
         activeTrackWeek
     ) {
@@ -583,13 +865,16 @@ fun CombatDeckScreen(
                 manualOffsetKg = manualOffsetKg,
                 daysPerWeek = daysPerWeek,
                 trackWeekOverride = activeTrackWeek,
-                intensityMode = intensityMode
+                intensityMode = intensityMode,
+                exerciseName = baseActiveVar.name,
+                lastLogs = uiState.profile.exerciseLastLogs,
+                previousLoggedLoadKg = sessionWeightOverrideForBase
             )
         } else {
             null
         }
     }
-    val activeVar = if (progressiveActiveTarget != null) {
+    val baseResolvedActiveVar = if (progressiveActiveTarget != null) {
         baseActiveVar.copy(
             totalSets = progressiveActiveTarget.sets,
             targetRepsCount = progressiveActiveTarget.repsOrSeconds,
@@ -603,14 +888,66 @@ fun CombatDeckScreen(
     } else {
         baseActiveVar
     }
-
-    // Rest duration matches the stage: quick 15s between warm-up/stretch items, 25s for Quick Home, user-configured seconds for heavy Main sets
-    val stageRestMillis = when {
-        quickStrike != null -> 25_000L
-        activeItem.stageType == SessionStageType.PRE_WARMUP -> 15_000L
-        activeItem.stageType == SessionStageType.POST_STRETCH -> 12_000L
-        else -> uiState.profile.restDurationSeconds * 1000L
+    val readinessAdjustedActiveVar = com.example.domain.ApexCoachIntelligence.applyReadinessToVariant(
+        variant = baseResolvedActiveVar,
+        readiness = dailyReadiness,
+        isMainWorkout = activeItem.stageType == SessionStageType.MAIN_WORKOUT
+    )
+    val timedAdjustedActiveVar = when (val overrideTimed = forceTimedModeOverride) {
+        null -> readinessAdjustedActiveVar
+        true -> if (readinessAdjustedActiveVar.isTimedSeconds) {
+            readinessAdjustedActiveVar
+        } else {
+            val secs = (readinessAdjustedActiveVar.targetRepsCount * 3).coerceIn(25, 60)
+            val repStr = String.format("%02d:%02d", secs / 60, secs % 60)
+            readinessAdjustedActiveVar.copy(
+                isTimedSeconds = true,
+                targetRepsCount = secs,
+                repPrescription = repStr,
+                setsAndRepsLabel = "${readinessAdjustedActiveVar.totalSets} Sets × $repStr Hold"
+            )
+        }
+        false -> if (!readinessAdjustedActiveVar.isTimedSeconds) {
+            readinessAdjustedActiveVar
+        } else {
+            val reps = (readinessAdjustedActiveVar.targetRepsCount / 2).coerceIn(10, 20)
+            readinessAdjustedActiveVar.copy(
+                isTimedSeconds = false,
+                targetRepsCount = reps,
+                repPrescription = "$reps",
+                setsAndRepsLabel = "${readinessAdjustedActiveVar.totalSets} Sets × $reps Reps"
+            )
+        }
     }
+    val activeVar = if (
+        selectedTimeBudget != WorkoutTimeBudget.FULL_PLAN &&
+        activeItem.stageType == SessionStageType.MAIN_WORKOUT
+    ) {
+        val cappedSets = timedAdjustedActiveVar.totalSets.coerceAtMost(selectedTimeBudget.maxSetsPerExercise).coerceAtLeast(1)
+        val unitLabel = if (timedAdjustedActiveVar.isTimedSeconds) "Hold" else "Reps"
+        timedAdjustedActiveVar.copy(
+            totalSets = cappedSets,
+            setsAndRepsLabel = "$cappedSets Sets × ${timedAdjustedActiveVar.repPrescription} $unitLabel"
+        )
+    } else {
+        timedAdjustedActiveVar
+    }
+
+    val activeSessionTier = if (quickStrike != null) challengeLevel else expLevel
+    // Smart tier-tuned, time-budget & readiness-aware rest duration (or live user override from Workout Settings)
+    val effectiveRestSeconds = customRestSecondsOverride ?: when {
+        activeItem.stageType == SessionStageType.PRE_WARMUP -> 15
+        activeItem.stageType == SessionStageType.POST_STRETCH -> 12
+        selectedTimeBudget != WorkoutTimeBudget.FULL_PLAN -> selectedTimeBudget.recommendedRestSec
+        uiState.profile.restDurationSeconds != 90 -> uiState.profile.restDurationSeconds
+        else -> com.example.domain.ApexCoachIntelligence.recommendedRestSeconds(
+            level = activeSessionTier,
+            readiness = dailyReadiness,
+            isQuickOrChallenge = quickStrike != null,
+            isConditioningOrTimed = activeVar.isTimedSeconds || activeDayMuscleGroup == com.example.domain.MuscleGroupKey.ATHLETIC_STAMINA
+        )
+    }
+    val stageRestMillis = effectiveRestSeconds * 1000L
 
     fun buildCurrentMidwaySnapshot(): MidwayWorkoutSnapshot {
         val targetPlaylistIdx: Int
@@ -634,7 +971,8 @@ fun CombatDeckScreen(
         val targetItem = playlist[targetPlaylistIdx.coerceIn(0, (playlist.size - 1).coerceAtLeast(0))]
         val targetVariants = resolveVariantsForItem(targetItem)
         val targetVarIdx = fallbackIndexMap[targetItem.spec.id] ?: defaultFallbackIndex
-        val baseTargetVar = targetVariants[targetVarIdx % targetVariants.size]
+        val baseTargetVar = customReplacedVariantMap[targetItem.spec.id]
+            ?: targetVariants[targetVarIdx % targetVariants.size]
         val resolvedTotalSets = if (targetPlaylistIdx == safePlaylistIndex) {
             activeVar.totalSets
         } else if (quickStrike == null && targetItem.stageType == SessionStageType.MAIN_WORKOUT) {
@@ -651,7 +989,9 @@ fun CombatDeckScreen(
                 manualOffsetKg = progressionOffsets[targetItem.spec.id] ?: 0f,
                 daysPerWeek = daysPerWeek,
                 trackWeekOverride = activeTrackWeek,
-                intensityMode = intensityMode
+                intensityMode = intensityMode,
+                exerciseName = baseTargetVar.name,
+                lastLogs = uiState.profile.exerciseLastLogs
             ).sets
         } else {
             baseTargetVar.totalSets
@@ -710,8 +1050,44 @@ fun CombatDeckScreen(
         }
     }
 
+    LaunchedEffect(sessionState) {
+        onLiveWorkoutActiveChanged(
+            sessionState == ActiveSessionState.ACTIVE_SET ||
+                sessionState == ActiveSessionState.RESTING
+        )
+    }
+
+    // Keep screen awake during ACTIVE_SET and RESTING; release cleanly when exiting workout unless global setting is on
+    DisposableEffect(sessionState, uiState.profile.keepScreenAwake) {
+        val window = (context as? android.app.Activity)?.window
+        val isLiveWorkout = sessionState == ActiveSessionState.ACTIVE_SET ||
+            sessionState == ActiveSessionState.RESTING
+        if (isLiveWorkout || uiState.profile.keepScreenAwake) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            if (!uiState.profile.keepScreenAwake) {
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            onLiveWorkoutActiveChanged(false)
+            WorkoutMusicEngine.stop()
+            TacticalAudioHaptics.stopActiveSessionAudio()
+            com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
+        }
+    }
+
     fun handleExitToOriginPage() {
+        onLiveWorkoutActiveChanged(false)
         WorkoutMusicEngine.stop()
+        TacticalAudioHaptics.stopActiveSessionAudio()
+        com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
         if (sessionState == ActiveSessionState.ACTIVE_SET || sessionState == ActiveSessionState.RESTING) {
             onSaveMidwayWorkout(buildCurrentMidwaySnapshot())
         } else if (sessionState == ActiveSessionState.SESSION_COMPLETED) {
@@ -735,29 +1111,35 @@ fun CombatDeckScreen(
                 handleExitToOriginPage()
             }
             ActiveSessionState.WORKOUT_HUB -> {
+                WorkoutMusicEngine.stop()
+                TacticalAudioHaptics.stopActiveSessionAudio()
+                com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
                 onNavigateBackHome()
             }
         }
     }
 
-    // Auto-advance the user's scheduled day once when they finish a main split workout, or credit 5-Min Habit Rescue!
-    // Auto-start motivational music on Active Set when Music is enabled; stop cleanly on completion
+    // Auto-start motivational music on Active Set / Rest when Music is enabled; stop immediately outside active workout
     LaunchedEffect(sessionState, musicEnabled) {
-        if ((sessionState == ActiveSessionState.ACTIVE_SET || sessionState == ActiveSessionState.RESTING) &&
-            musicEnabled &&
-            !WorkoutMusicEngine.state.value.isPlaying
-        ) {
+        val inLiveWorkout = sessionState == ActiveSessionState.ACTIVE_SET || sessionState == ActiveSessionState.RESTING
+        if (inLiveWorkout && musicEnabled && !WorkoutMusicEngine.state.value.isPlaying) {
             WorkoutMusicEngine.start()
-        } else if (!musicEnabled && WorkoutMusicEngine.state.value.isPlaying) {
-            WorkoutMusicEngine.stop()
+        } else if (!inLiveWorkout || !musicEnabled) {
+            if (WorkoutMusicEngine.state.value.isPlaying) {
+                WorkoutMusicEngine.stop()
+            }
+            if (!inLiveWorkout) {
+                TacticalAudioHaptics.stopActiveSessionAudio()
+                com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
+            }
         }
     }
 
     LaunchedEffect(sessionState) {
         if (sessionState == ActiveSessionState.SESSION_COMPLETED) {
-            if (WorkoutMusicEngine.state.value.isPlaying) {
-                WorkoutMusicEngine.stop()
-            }
+            WorkoutMusicEngine.stop()
+            TacticalAudioHaptics.stopActiveSessionAudio()
+            com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
             onClearMidwayWorkout()
             if (!hasRecordedDayAdvance) {
                 if (quickStrike == null) {
@@ -782,23 +1164,53 @@ fun CombatDeckScreen(
         }
     }
 
+    val activeNormExerciseKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(activeVar.name)
+    val previousExerciseLog = uiState.profile.exerciseLastLogs[activeNormExerciseKey]
+    val activeSessionWeightOverride = sessionExerciseWeights[activeNormExerciseKey]
+        ?: localSessionWeights[activeNormExerciseKey]
+
     val prescribedWeightKg = when {
-        progressiveActiveTarget != null -> progressiveActiveTarget.loadKg
-        activeVar.isBodyweight || activeEx.defaultLoadKg <= 0f -> 0f
-        quickStrike != null -> {
-            val mult = when (challengeLevel) {
-                ExperienceLevel.NEW_BEGINNER -> 0.40f
-                ExperienceLevel.BEGINNER_JOINT_SAFE -> 0.72f
-                ExperienceLevel.INTERMEDIATE -> 1.00f
-            }
-            (((activeEx.defaultLoadKg * mult) + manualOffsetKg).coerceAtLeast(2f) * 2f).roundToInt() / 2f
-        }
-        else -> ((activeEx.defaultLoadKg + manualOffsetKg).coerceAtLeast(2f) * 2f).roundToInt() / 2f
+        activeVar.isBodyweight -> 0f
+        activeSessionWeightOverride != null && activeSessionWeightOverride > 0f -> activeSessionWeightOverride
+        progressiveActiveTarget != null && progressiveActiveTarget.loadKg > 0f -> progressiveActiveTarget.loadKg
+        quickStrike != null -> ProgressiveLoadEngine.resolveStandaloneWeightKg(
+            defaultLoadKg = activeEx.defaultLoadKg,
+            loadMultiplier = activeVar.loadMultiplier,
+            isBodyweight = activeVar.isBodyweight,
+            experience = challengeLevel,
+            manualOffsetKg = manualOffsetKg,
+            exerciseName = activeVar.name,
+            lastLogs = uiState.profile.exerciseLastLogs,
+            sex = uiState.profile.biologicalSex,
+            bodyweightKg = uiState.profile.bodyweightKg
+        )
+        else -> ProgressiveLoadEngine.resolveStandaloneWeightKg(
+            defaultLoadKg = activeEx.defaultLoadKg,
+            loadMultiplier = activeVar.loadMultiplier,
+            isBodyweight = activeVar.isBodyweight,
+            experience = expLevel,
+            manualOffsetKg = manualOffsetKg,
+            exerciseName = activeVar.name,
+            lastLogs = uiState.profile.exerciseLastLogs,
+            sex = uiState.profile.biologicalSex,
+            bodyweightKg = uiState.profile.bodyweightKg
+        )
     }
 
     var lastAlertSecond by remember { mutableIntStateOf(-1) }
     var announcedRest30 by remember { mutableStateOf(false) }
     var announcedRest15 by remember { mutableStateOf(false) }
+
+    fun startWallClockRest(durationMs: Long) {
+        val safeMs = durationMs.coerceAtLeast(1_000L)
+        restEndRealtimeMs = android.os.SystemClock.elapsedRealtime() + safeMs
+        pausedRestRemainingMs = -1L
+        totalRestMillis = safeMs
+        restRemainingMillis = safeMs
+        lastAlertSecond = -1
+        announcedRest30 = false
+        announcedRest15 = false
+    }
 
     val upcomingExerciseTitleForRest = remember(
         currentSetNumber,
@@ -816,22 +1228,160 @@ fun CombatDeckScreen(
             val nextIdx = (safePlaylistIndex + 1).coerceAtMost((playlist.size - 1).coerceAtLeast(0))
             val nextItem = playlist.getOrNull(nextIdx)
             if (nextItem != null) {
-                val nextVariants = resolveVariantsForItem(nextItem)
-                val nVarIdx = fallbackIndexMap[nextItem.spec.id] ?: 0
-                nextVariants[nVarIdx % nextVariants.size].name
+                val customNext = customReplacedVariantMap[nextItem.spec.id]
+                if (customNext != null) {
+                    customNext.name
+                } else {
+                    val nextVariants = resolveVariantsForItem(nextItem)
+                    val nVarIdx = fallbackIndexMap[nextItem.spec.id] ?: 0
+                    nextVariants[nVarIdx % nextVariants.size].name
+                }
             } else {
                 activeVar.name
             }
         }
     }
 
-    LaunchedEffect(sessionState, restRemainingMillis) {
+    var showRestNextExerciseInfo by remember { mutableStateOf(false) }
+    var notificationPaused by rememberSaveable(sessionKey) { mutableStateOf(false) }
+    val isSwapDialogOpen = swapSheetTarget != null
+    val isAnyOverlayPaused = isSwapDialogOpen || showMusicSheet || showWorkoutSettingsSheet || showRestNextExerciseInfo || notificationPaused
+
+    // Freeze / unfreeze monotonic wall-clock rest deadline cleanly across modal overlays or notification pause
+    LaunchedEffect(sessionState, isAnyOverlayPaused) {
         if (sessionState == ActiveSessionState.RESTING) {
-            if (restRemainingMillis <= 0L) {
+            if (isAnyOverlayPaused && pausedRestRemainingMs < 0L && restEndRealtimeMs > 0L) {
+                val frozen = (restEndRealtimeMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                pausedRestRemainingMs = frozen
+                restRemainingMillis = frozen
+            } else if (!isAnyOverlayPaused && pausedRestRemainingMs >= 0L) {
+                restEndRealtimeMs = android.os.SystemClock.elapsedRealtime() + pausedRestRemainingMs
+                restRemainingMillis = pausedRestRemainingMs
+                pausedRestRemainingMs = -1L
+            }
+        } else {
+            pausedRestRemainingMs = -1L
+        }
+    }
+
+    // Immediate wall-clock catch-up on ON_RESUME after screen lock or switching back from Spotify / WhatsApp
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, sessionState, isAnyOverlayPaused) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                sessionState == ActiveSessionState.RESTING &&
+                !isAnyOverlayPaused &&
+                restEndRealtimeMs > 0L
+            ) {
+                restRemainingMillis = (restEndRealtimeMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    // Listen to top-bar Active Workout Notification controls (Pause / Resume / Stop & Exit)
+    LaunchedEffect(Unit) {
+        com.example.system.WorkoutSessionNotificationManager.commands.collect { cmd ->
+            when (cmd) {
+                com.example.system.WorkoutNotificationCommand.TOGGLE_PAUSE -> {
+                    notificationPaused = !notificationPaused
+                }
+                com.example.system.WorkoutNotificationCommand.STOP_AND_EXIT -> {
+                    notificationPaused = false
+                    handleExitToOriginPage()
+                }
+            }
+        }
+    }
+
+    val restSecondDisplayForNotif = ((restRemainingMillis + 999L) / 1000L).toInt().coerceAtLeast(0)
+    LaunchedEffect(
+        sessionState,
+        activeVar.name,
+        currentSetNumber,
+        activeVar.totalSets,
+        restSecondDisplayForNotif,
+        isAnyOverlayPaused,
+        upcomingExerciseTitleForRest
+    ) {
+        val workoutHeaderTitle = quickStrike?.title ?: sessionDay.heroSessionTitle
+        val tierTitle = com.example.domain.ApexCoachIntelligence.profileFor(activeSessionTier).tierTitle
+        when (sessionState) {
+            ActiveSessionState.ACTIVE_SET -> {
+                val head = if (isAnyOverlayPaused) {
+                    "Paused • ${activeVar.name}"
+                } else {
+                    "${activeVar.name} • Set $currentSetNumber/${activeVar.totalSets}"
+                }
+                val sub = "$tierTitle Coach • ${activeVar.setsAndRepsLabel}"
+                com.example.system.WorkoutSessionNotificationManager.updateActiveWorkoutNotification(
+                    context = context,
+                    workoutTitle = workoutHeaderTitle,
+                    stationHeadline = head,
+                    detailSubtitle = sub,
+                    isPaused = isAnyOverlayPaused
+                )
+            }
+            ActiveSessionState.RESTING -> {
+                val restClock = String.format(java.util.Locale.US, "%02d:%02d", restSecondDisplayForNotif / 60, restSecondDisplayForNotif % 60)
+                val head = if (isAnyOverlayPaused) {
+                    "Rest Paused ($restClock)"
+                } else {
+                    "Resting • $restClock left"
+                }
+                val sub = "Up next: $upcomingExerciseTitleForRest"
+                com.example.system.WorkoutSessionNotificationManager.updateActiveWorkoutNotification(
+                    context = context,
+                    workoutTitle = workoutHeaderTitle,
+                    stationHeadline = head,
+                    detailSubtitle = sub,
+                    isPaused = isAnyOverlayPaused
+                )
+            }
+            else -> {
+                com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
+            }
+        }
+    }
+
+    val lastVsTodayInfo = remember(
+        activeVar.name,
+        prescribedWeightKg,
+        activeVar.targetRepsCount,
+        activeVar.isTimedSeconds,
+        activeVar.isBodyweight,
+        dailyReadiness,
+        uiState.profile.exerciseLastLogs
+    ) {
+        com.example.domain.ApexCoachIntelligence.computeLastVsToday(
+            exerciseName = activeVar.name,
+            prescribedLoadKg = prescribedWeightKg,
+            prescribedRepsOrSeconds = activeVar.targetRepsCount,
+            isTimedSeconds = activeVar.isTimedSeconds,
+            isBodyweight = activeVar.isBodyweight,
+            readiness = dailyReadiness,
+            lastLogs = uiState.profile.exerciseLastLogs
+        )
+    }
+
+    // Wall-clock monotonic Rest Timer (immune to Compose frame drops, backgrounding, or screen lock)
+    LaunchedEffect(sessionState, isAnyOverlayPaused, restEndRealtimeMs) {
+        if (sessionState != ActiveSessionState.RESTING || isAnyOverlayPaused) return@LaunchedEffect
+        if (restEndRealtimeMs <= 0L) {
+            restEndRealtimeMs = android.os.SystemClock.elapsedRealtime() + restRemainingMillis.coerceAtLeast(0L)
+        }
+        while (sessionState == ActiveSessionState.RESTING && !isAnyOverlayPaused) {
+            val currentRem = (restEndRealtimeMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            restRemainingMillis = currentRem
+            if (currentRem <= 0L) {
                 TacticalAudioHaptics.triggerRestCompleteAlarm(context)
                 if (voiceEnabled) {
                     TacticalAudioHaptics.triggerRestCompleteVoice(context, upcomingExerciseTitleForRest)
                 }
+                needsExercisePreview = false
                 if (currentSetNumber < activeVar.totalSets) {
                     currentSetNumber += 1
                     sessionState = ActiveSessionState.ACTIVE_SET
@@ -842,8 +1392,9 @@ fun CombatDeckScreen(
                 } else {
                     sessionState = ActiveSessionState.SESSION_COMPLETED
                 }
+                break
             } else {
-                val currentSecond = ((restRemainingMillis + 999L) / 1000L).toInt()
+                val currentSecond = ((currentRem + 999L) / 1000L).toInt()
                 val totalSecConfigured = (totalRestMillis / 1000L).toInt()
                 if (currentSecond == 30 && totalSecConfigured >= 40 && !announcedRest30) {
                     announcedRest30 = true
@@ -873,21 +1424,58 @@ fun CombatDeckScreen(
                     }
                 }
                 delay(100L)
-                restRemainingMillis = (restRemainingMillis - 100L).coerceAtLeast(0L)
             }
         }
     }
 
+    if (showMusicSheet) {
+        WorkoutMusicPlayerSheet(
+            audioCoachMode = audioCoachMode,
+            onSelectAudioCoachMode = onSelectAudioCoachMode,
+            onDismiss = { showMusicSheet = false }
+        )
+    }
+
+    if (showWorkoutSettingsSheet) {
+        WorkoutSettingsSheet(
+            audioCoachMode = audioCoachMode,
+            onSelectAudioCoachMode = onSelectAudioCoachMode,
+            isTimedModeActive = activeVar.isTimedSeconds,
+            onSelectTimedMode = { timed ->
+                forceTimedModeOverride = timed
+            },
+            restTimerSeconds = effectiveRestSeconds,
+            onSelectRestTimerSeconds = { secs ->
+                customRestSecondsOverride = secs
+                if (sessionState == ActiveSessionState.RESTING) {
+                    startWallClockRest(secs * 1000L)
+                }
+            },
+            prepTimerSeconds = prepTimerSeconds,
+            onSelectPrepTimerSeconds = { secs ->
+                prepTimerSeconds = secs
+            },
+            onOpenFullMusicSheet = {
+                showWorkoutSettingsSheet = false
+                showMusicSheet = true
+            },
+            onDismiss = { showWorkoutSettingsSheet = false }
+        )
+    }
+
     swapSheetTarget?.let { (targetSpec, targetIdx) ->
+        val excludedOthers = otherMainExerciseNamesFor(targetSpec.id)
         val sheetVariants = if (quickStrike != null) {
-            val qsSpec = quickStrike.exercises.firstOrNull { it.id == targetSpec.id }
-                ?: quickStrike.exercises[targetIdx.coerceIn(0, (quickStrike.exercises.size - 1).coerceAtLeast(0))]
-            buildQuickStrikeVariantsList(
+            val qsSpec = activeQuickStrikeRawSpecs.firstOrNull { it.id == targetSpec.id }
+                ?: activeQuickStrikeRawSpecs[targetIdx.coerceIn(0, (activeQuickStrikeRawSpecs.size - 1).coerceAtLeast(0))]
+            buildReasonPoweredVariantsForQuickStrike(
                 qsSpec = qsSpec,
-                challengeLevel = challengeLevel
+                environment = activeEnvironment,
+                challengeLevel = challengeLevel,
+                excludedExerciseNames = excludedOthers
             )
         } else {
-            buildFallbackVariantsFor(
+            buildReasonPoweredVariantsForScheduled(
                 spec = targetSpec,
                 index = targetIdx,
                 dayIndex = sessionDay.dayIndex,
@@ -898,18 +1486,75 @@ fun CombatDeckScreen(
                 daysPerWeek = daysPerWeek,
                 trackWeekOverride = activeTrackWeek,
                 intensityMode = intensityMode,
-                environment = activeEnvironment
+                environment = activeEnvironment,
+                excludedExerciseNames = excludedOthers
             )
         }
         val selectedOptIdx = (fallbackIndexMap[targetSpec.id] ?: 0) % sheetVariants.size
-        SwapExerciseModalSheet(
+        ReplaceExerciseFullModal(
             targetMuscleLabel = targetSpec.primaryMuscle.ifBlank { targetSpec.targetMuscle },
             environment = activeEnvironment,
             variants = sheetVariants,
             selectedIndex = selectedOptIdx,
-            onSelectIndex = { chosenIdx ->
+            activeCustomReplacementName = customReplacedVariantMap[targetSpec.id]?.name,
+            excludedExerciseNames = excludedOthers,
+            isPausedMidWorkout = sessionState == ActiveSessionState.ACTIVE_SET || sessionState == ActiveSessionState.RESTING,
+            onSelectIndex = { chosenIdx, saveAlways ->
                 TacticalAudioHaptics.triggerClickPulse(context)
+                customReplacedVariantMap.remove(targetSpec.id)
                 fallbackIndexMap[targetSpec.id] = chosenIdx
+                if (saveAlways && chosenIdx in sheetVariants.indices && chosenIdx > 0) {
+                    onSavePermanentExerciseSwap(targetSpec.name, sheetVariants[chosenIdx].name)
+                }
+                if (sessionState == ActiveSessionState.ACTIVE_SET && targetSpec.id == activeEx.id) {
+                    currentSetNumber = 1
+                    needsExercisePreview = true
+                    previewTriggerNonce += 1
+                }
+                swapSheetTarget = null
+            },
+            onSelectDirectoryReplacement = { move: ResearchedMove, saveAlways: Boolean ->
+                TacticalAudioHaptics.triggerClickPulse(context)
+                val baseTemplate = sheetVariants.firstOrNull()
+                val parsedCount = Regex("""\d+""").find(move.repsOrTime)?.value?.toIntOrNull()
+                    ?: if (move.isTimedSeconds) 35 else 12
+                val isTimedMove = move.isTimedSeconds || move.repsOrTime.endsWith("s", ignoreCase = true)
+                val repStr = if (isTimedMove) {
+                    String.format("%02d:%02d", parsedCount / 60, parsedCount % 60)
+                } else {
+                    "$parsedCount"
+                }
+                val unitLabel = if (isTimedMove) "Hold" else "Reps"
+                val totalSetsForMove = (baseTemplate?.totalSets ?: move.sets).coerceAtLeast(1)
+                customReplacedVariantMap[targetSpec.id] = ExerciseFallbackVariant(
+                    name = move.name,
+                    setsAndRepsLabel = "$totalSetsForMove Sets × $repStr $unitLabel",
+                    totalSets = totalSetsForMove,
+                    repPrescription = repStr,
+                    targetRepsCount = parsedCount,
+                    modality = if (activeEnvironment == TrainingEnvironment.HOME) "Bodyweight" else "Gym",
+                    primaryMuscle = move.targetMuscle,
+                    secondaryMuscle = baseTemplate?.secondaryMuscle ?: "Stabilizers",
+                    singleFormTip = move.formCue,
+                    breathingPattern = baseTemplate?.breathingPattern ?: "Inhale on control, exhale on drive",
+                    commonMistake = baseTemplate?.commonMistake ?: "Rushing tempo without locking core",
+                    startPosition = baseTemplate?.startPosition ?: "Set stable stance and brace core",
+                    finishPosition = baseTemplate?.finishPosition ?: "Complete full controlled range",
+                    cues = listOf(move.formCue, "Maintain smooth tempo and full range of motion."),
+                    animationType = move.animationType,
+                    isTimedSeconds = isTimedMove,
+                    isBodyweight = activeEnvironment == TrainingEnvironment.HOME || move.defaultLoadKg <= 0f,
+                    swapCategoryBadge = "Custom Pick",
+                    swapReasonNote = "Chosen from A–Z library"
+                )
+                if (saveAlways) {
+                    onSavePermanentExerciseSwap(targetSpec.name, move.name)
+                }
+                if (sessionState == ActiveSessionState.ACTIVE_SET && targetSpec.id == activeEx.id) {
+                    currentSetNumber = 1
+                    needsExercisePreview = true
+                    previewTriggerNonce += 1
+                }
                 swapSheetTarget = null
             },
             onDismiss = { swapSheetTarget = null }
@@ -922,14 +1567,9 @@ fun CombatDeckScreen(
             .background(HomeBackground)
             .testTag("active_session_root")
     ) {
-        AnimatedContent(
-            targetState = sessionState,
-            transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(140)) },
-            label = "session_state_anim"
-        ) { state ->
-            when (state) {
-                ActiveSessionState.WORKOUT_HUB -> {
-                    WorkoutJourneyHubView(
+        when (sessionState) {
+            ActiveSessionState.WORKOUT_HUB -> {
+                WorkoutJourneyHubView(
                         weekSchedule = uiState.weekSchedule,
                         restDaysIso = uiState.profile.restDaysIso,
                         environment = uiState.profile.trainingEnvironment,
@@ -952,14 +1592,19 @@ fun CombatDeckScreen(
                         midwayWorkout = uiState.midwayWorkout,
                         onResumeMidwayWorkout = onResumeMidwayFromHub,
                         onRestartMidwayWorkout = onRestartMidwayFromHub,
-                        onCompleteMidwayWorkout = onCompleteMidwayFromHub
+                        onCompleteMidwayWorkout = onCompleteMidwayFromHub,
+                        onOpenProPaywallForFeature = onOpenProPaywallForFeature
                     )
                 }
 
                 ActiveSessionState.PRE_WORKOUT_OVERVIEW -> {
                     val isHomeMode = uiState.profile.trainingEnvironment == TrainingEnvironment.HOME
                     val coverResId = if (quickStrike != null) {
-                        WorkoutCoverResolver.coverForQuickWorkout(quickStrike, uiState.profile.biologicalSex)
+                        WorkoutCoverResolver.coverForQuickWorkout(
+                            quickStrike,
+                            uiState.profile.biologicalSex,
+                            uiState.profile.trainingEnvironment
+                        )
                     } else {
                         WorkoutCoverResolver.coverForScheduledDay(
                             sessionDay,
@@ -978,13 +1623,15 @@ fun CombatDeckScreen(
                     }
                     val activeDayTitle = quickStrike?.title ?: WeeklySchedulePlanner.benefitHeadlineForDay(sessionDay)
                     val durationBadgeText = when {
+                        selectedTimeBudget != WorkoutTimeBudget.FULL_PLAN -> "~${selectedTimeBudget.targetMinutes} min"
+                        activeChallengeDayPlan != null -> "${activeChallengeDayPlan.estimatedMinutes} min"
                         quickStrike != null -> "${quickStrike.durationMinutes} min"
                         else -> "~${intensityMode.estMinutes} min"
                     }
-                    val estimatedKcalBurn = if (quickStrike != null) {
-                        quickStrike.caloriesKcal.coerceAtLeast(35)
-                    } else {
-                        ProgressiveLoadEngine.estimateSessionCalories(
+                    val estimatedKcalBurn = when {
+                        activeChallengeDayPlan != null -> activeChallengeDayPlan.estimatedKcal.coerceAtLeast(35)
+                        quickStrike != null -> quickStrike.caloriesKcal.coerceAtLeast(35)
+                        else -> ProgressiveLoadEngine.estimateSessionCalories(
                             intensityMode = intensityMode,
                             isHomeMode = isHomeMode,
                             bodyweightKg = uiState.profile.bodyweightKg
@@ -1008,26 +1655,63 @@ fun CombatDeckScreen(
                         coverResId = coverResId,
                         eyebrowText = eyebrowText,
                         activeDayTitle = activeDayTitle,
-                        activeDaySubtitle = quickStrike?.subtitle ?: "${sessionDay.title}  •  ${sessionDay.subtitle}",
+                        activeDaySubtitle = activeChallengeDayPlan?.dayFocusSubtitle
+                            ?: quickStrike?.subtitle
+                            ?: "${sessionDay.title}  •  ${sessionDay.subtitle}",
                         expectedResultsTimeline = quickStrike?.resolvedResultsTimeline.orEmpty(),
                         sex = uiState.profile.biologicalSex,
+                        trainingEnvironment = activeEnvironment,
+                        onSelectTrainingEnvironment = { newEnv ->
+                            fallbackIndexMap.clear()
+                            onSelectTrainingEnvironment(newEnv)
+                        },
                         trackSummaryLine = "${uiState.fourWeekTrack.weekHeadline}  •  ${uiState.fourWeekTrack.weekRuleSubtitle}",
                         blueprint = activeBlueprint,
                         durationBadgeText = durationBadgeText,
                         estimatedKcalBurn = estimatedKcalBurn,
                         intensityMode = intensityMode,
                         onSelectIntensity = onSelectWorkoutIntensity,
+                        selectedTimeBudget = selectedTimeBudget,
+                        isExpressBudgetUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                            com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES,
+                            uiState.profile.apexPlanTier
+                        ),
+                        onSelectTimeBudget = { budget ->
+                            val isExpressUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                                com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES,
+                                uiState.profile.apexPlanTier
+                            )
+                            if (budget == WorkoutTimeBudget.FULL_PLAN || isExpressUnlocked) {
+                                selectedTimeBudget = budget
+                                TacticalAudioHaptics.triggerClickPulse(context)
+                            } else {
+                                onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES)
+                            }
+                        },
                         isQuickHomeSession = quickStrike != null,
                         isMultiDayChallenge = isMultiDayChallenge,
                         challengeTotalDays = challengeTotalDays,
                         completedChallengeDays = completedChallengeDays,
                         selectedChallengeDay = selectedChallengeDay,
+                        nextUnfinishedChallengeDay = nextUnfinishedChallengeDay,
+                        challengeRoadmap = challengeRoadmap,
+                        activeChallengeDayPlan = activeChallengeDayPlan,
+                        isSelectedChallengeDayUnlocked = isSelectedChallengeDayUnlocked,
                         onSelectChallengeDay = { dayNum -> selectedChallengeDay = dayNum },
+                        onLogChallengeRestDay = {
+                            if (quickStrike != null) {
+                                onCompleteChallengeRestDay(quickStrike.id, selectedChallengeDay, quickStrike.title)
+                                if (selectedChallengeDay < challengeTotalDays) {
+                                    selectedChallengeDay = selectedChallengeDay + 1
+                                }
+                            }
+                        },
                         availableDays = uiState.availableCombatDays,
                         activeDayIndex = sessionDay.dayIndex,
                         onSelectDay = onSelectDay,
                         experienceLevel = if (quickStrike != null) challengeLevel else expLevel,
                         onSelectExperienceLevel = { lvl ->
+                            fallbackIndexMap.clear()
                             if (quickStrike != null) {
                                 challengeLevel = lvl
                             } else {
@@ -1035,11 +1719,29 @@ fun CombatDeckScreen(
                             }
                         },
                         warmupSpecs = warmupSpecs,
-                        mainExercises = mainSpecs,
+                        mainExercises = effectiveMainSpecs,
+                        hasCustomMainEdits = customMainOrderIds.isNotEmpty() || removedMainIds.isNotEmpty(),
+                        onMoveMainExercise = { fromIdx, toIdx ->
+                            val currentIds = effectiveMainSpecs.map { it.id }.toMutableList()
+                            if (fromIdx in currentIds.indices && toIdx in currentIds.indices && fromIdx != toIdx) {
+                                val moved = currentIds.removeAt(fromIdx)
+                                currentIds.add(toIdx, moved)
+                                customMainOrderIds = currentIds
+                            }
+                        },
+                        onRemoveMainExercise = { specId ->
+                            if (effectiveMainSpecs.size > 1) {
+                                removedMainIds = removedMainIds + specId
+                            }
+                        },
+                        onResetMainOrder = {
+                            customMainOrderIds = emptyList()
+                            removedMainIds = emptySet()
+                        },
                         stretchSpecs = stretchSpecs,
                         getWarmupOrStretchVariant = { spec, stage ->
                             if (quickStrike != null) {
-                                val qsSpec = quickStrike.exercises.firstOrNull { it.id == spec.id }
+                                val qsSpec = activeQuickStrikeRawSpecs.firstOrNull { it.id == spec.id }
                                 if (qsSpec != null) {
                                     buildQuickStrikeVariant(qsSpec, challengeLevel)
                                 } else {
@@ -1050,47 +1752,70 @@ fun CombatDeckScreen(
                             }
                         },
                         getMainVariant = { spec, idx ->
-                            val vIdx = fallbackIndexMap[spec.id] ?: defaultFallbackIndex
-                            if (quickStrike != null) {
-                                val qsSpec = quickStrike.exercises.firstOrNull { it.id == spec.id }
-                                    ?: quickStrike.exercises[idx.coerceIn(0, (quickStrike.exercises.size - 1).coerceAtLeast(0))]
-                                val vList = buildQuickStrikeVariantsList(
-                                    qsSpec = qsSpec,
-                                    challengeLevel = challengeLevel
-                                ).map { scaleVariantForChallengeDay(it) }
-                                vList[vIdx % vList.size]
-                            } else {
-                                val vList = buildFallbackVariantsFor(
-                                    spec = spec,
-                                    index = idx,
-                                    dayIndex = sessionDay.dayIndex,
-                                    experienceLevel = expLevel,
-                                    bodyweightKg = uiState.profile.bodyweightKg,
-                                    sex = uiState.profile.biologicalSex,
-                                    completedWorkoutsCount = uiState.profile.completedWorkoutsCount,
-                                    daysPerWeek = daysPerWeek,
-                                    trackWeekOverride = activeTrackWeek,
-                                    intensityMode = intensityMode,
-                                    environment = activeEnvironment
+                            val rawVariant = customReplacedVariantMap[spec.id] ?: run {
+                                val vIdx = fallbackIndexMap[spec.id] ?: defaultFallbackIndex
+                                val excludedOthers = otherMainExerciseNamesFor(spec.id)
+                                if (quickStrike != null) {
+                                    val qsSpec = activeQuickStrikeRawSpecs.firstOrNull { it.id == spec.id }
+                                        ?: activeQuickStrikeRawSpecs[idx.coerceIn(0, (activeQuickStrikeRawSpecs.size - 1).coerceAtLeast(0))]
+                                    val vList = buildReasonPoweredVariantsForQuickStrike(
+                                        qsSpec = qsSpec,
+                                        environment = activeEnvironment,
+                                        challengeLevel = challengeLevel,
+                                        excludedExerciseNames = excludedOthers
+                                    )
+                                    vList[vIdx % vList.size]
+                                } else {
+                                    val vList = buildReasonPoweredVariantsForScheduled(
+                                        spec = spec,
+                                        index = idx,
+                                        dayIndex = sessionDay.dayIndex,
+                                        experienceLevel = expLevel,
+                                        bodyweightKg = uiState.profile.bodyweightKg,
+                                        sex = uiState.profile.biologicalSex,
+                                        completedWorkoutsCount = uiState.profile.completedWorkoutsCount,
+                                        daysPerWeek = daysPerWeek,
+                                        trackWeekOverride = activeTrackWeek,
+                                        intensityMode = intensityMode,
+                                        environment = activeEnvironment,
+                                        excludedExerciseNames = excludedOthers
+                                    )
+                                    vList[vIdx % vList.size]
+                                }
+                            }
+                            if (selectedTimeBudget != WorkoutTimeBudget.FULL_PLAN) {
+                                val cappedSets = rawVariant.totalSets.coerceAtMost(selectedTimeBudget.maxSetsPerExercise).coerceAtLeast(1)
+                                rawVariant.copy(
+                                    totalSets = cappedSets,
+                                    setsAndRepsLabel = "$cappedSets Sets × ${rawVariant.repPrescription}"
                                 )
-                                vList[vIdx % vList.size]
+                            } else {
+                                rawVariant
                             }
                         },
                         getMainPrescribedLoadText = { spec, variant ->
+                            val normKey = com.example.domain.ApexCoachIntelligence.normalizeExerciseKey(variant.name)
+                            val sessionOverride = sessionExerciseWeights[normKey] ?: localSessionWeights[normKey]
                             if (variant.isBodyweight) {
                                 "Bodyweight"
+                            } else if (sessionOverride != null && sessionOverride > 0f) {
+                                ProgressiveLoadEngine.formatWeightShort(sessionOverride, false)
                             } else if (quickStrike != null) {
-                                val baseKg = (spec.defaultLoadKg.takeIf { it > 0f } ?: 12f) * variant.loadMultiplier
-                                val mult = when (challengeLevel) {
-                                    ExperienceLevel.NEW_BEGINNER -> 0.40f
-                                    ExperienceLevel.BEGINNER_JOINT_SAFE -> 0.72f
-                                    ExperienceLevel.INTERMEDIATE -> 1.00f
-                                }
-                                val scaledKg = ((baseKg * mult).coerceAtLeast(2f) * 2f).roundToInt() / 2f
-                                ProgressiveLoadEngine.formatWeightShort(scaledKg, false)
+                                val resolvedKg = ProgressiveLoadEngine.resolveStandaloneWeightKg(
+                                    defaultLoadKg = spec.defaultLoadKg,
+                                    loadMultiplier = variant.loadMultiplier,
+                                    isBodyweight = false,
+                                    experience = challengeLevel,
+                                    manualOffsetKg = progressionOffsets[spec.id] ?: 0f,
+                                    exerciseName = variant.name,
+                                    lastLogs = uiState.profile.exerciseLastLogs,
+                                    sex = uiState.profile.biologicalSex,
+                                    bodyweightKg = uiState.profile.bodyweightKg
+                                )
+                                ProgressiveLoadEngine.formatWeightShort(resolvedKg, false)
                             } else {
                                 val target = ProgressiveLoadEngine.computeTarget(
-                                    defaultLoadKg = if (variant.isBodyweight) 0f else (spec.defaultLoadKg.takeIf { it > 0f } ?: 18f) * variant.loadMultiplier,
+                                    defaultLoadKg = (spec.defaultLoadKg.takeIf { it > 0f } ?: 18f) * variant.loadMultiplier,
                                     specTotalSets = spec.totalSets,
                                     baseRepsOrSeconds = spec.targetRepsCount,
                                     isTimedSeconds = variant.isTimedSeconds,
@@ -1102,16 +1827,27 @@ fun CombatDeckScreen(
                                     manualOffsetKg = progressionOffsets[spec.id] ?: 0f,
                                     daysPerWeek = daysPerWeek,
                                     trackWeekOverride = activeTrackWeek,
-                                    intensityMode = intensityMode
+                                    intensityMode = intensityMode,
+                                    exerciseName = variant.name,
+                                    lastLogs = uiState.profile.exerciseLastLogs
                                 )
                                 ProgressiveLoadEngine.formatWeightShort(target.loadKg, variant.isBodyweight)
                             }
                         },
                         onOpenSwapSheet = { spec, idx ->
-                            swapSheetTarget = spec to idx
+                            if (tryConsumeSessionSwap()) {
+                                swapSheetTarget = spec to idx
+                            }
+                        },
+                        onOpenWorkoutSettings = {
+                            showWorkoutSettingsSheet = true
                         },
                         onStartFullWorkout = {
+                            onClearSessionPrEvents()
                             hasRecordedDayAdvance = false
+                            hasCompletedSessionKickoff = false
+                            needsExercisePreview = true
+                            previewTriggerNonce += 1
                             totalCompletedSetsCount = 0
                             totalAccumulatedVolumeKg = 0f
                             currentPlaylistIndex = 0
@@ -1119,7 +1855,11 @@ fun CombatDeckScreen(
                             sessionState = ActiveSessionState.ACTIVE_SET
                         },
                         onStartSkipWarmup = {
+                            onClearSessionPrEvents()
                             hasRecordedDayAdvance = false
+                            hasCompletedSessionKickoff = true
+                            needsExercisePreview = true
+                            previewTriggerNonce += 1
                             totalCompletedSetsCount = 0
                             totalAccumulatedVolumeKg = 0f
                             currentPlaylistIndex = firstMainPlaylistIndex.coerceAtMost(playlist.size - 1)
@@ -1137,6 +1877,50 @@ fun CombatDeckScreen(
                     val stageBadgeLabel = "${activeItem.stageType.shortBadge} • ${activeItem.stageLocalIndex + 1}/${activeItem.stageTotalCount}"
                     val phaseStartPlaylistIndex = playlist.indexOfFirst { it.stageType == activeItem.stageType }
                         .let { if (it >= 0) it else 0 }
+                    val budgetedActiveVar = if (
+                        selectedTimeBudget != WorkoutTimeBudget.FULL_PLAN &&
+                        activeItem.stageType == SessionStageType.MAIN_WORKOUT
+                    ) {
+                        val cappedSets = activeVar.totalSets.coerceAtMost(selectedTimeBudget.maxSetsPerExercise).coerceAtLeast(1)
+                        activeVar.copy(
+                            totalSets = cappedSets,
+                            setsAndRepsLabel = "$cappedSets Sets × ${activeVar.repPrescription}"
+                        )
+                    } else {
+                        activeVar
+                    }
+                    val activeGhostTarget = remember(
+                        budgetedActiveVar.name,
+                        previousExerciseLog,
+                        uiState.profile.exercisePrRecords[activeNormExerciseKey],
+                        uiState.profile.useMetricUnits
+                    ) {
+                        WorkoutPerformanceEngine.buildGhostTargetAdvice(
+                            exerciseName = budgetedActiveVar.name,
+                            lastLog = previousExerciseLog,
+                            prRecord = uiState.profile.exercisePrRecords[activeNormExerciseKey],
+                            useMetricUnits = uiState.profile.useMetricUnits
+                        )
+                    }
+                    val activePrBreakthrough = remember(sessionPrEvents, activeNormExerciseKey) {
+                        sessionPrEvents.lastOrNull { it.normalizedKey == activeNormExerciseKey }
+                    }
+
+                    if (showPlateCalculatorDialog) {
+                        PlateCalculatorAndWarmupDialog(
+                            exerciseName = budgetedActiveVar.name,
+                            initialWeightKg = prescribedWeightKg.takeIf { it > 0f } ?: 40f,
+                            useMetricUnits = uiState.profile.useMetricUnits,
+                            onApplyWeightKg = { appliedWeightKg ->
+                                val rounded = ((appliedWeightKg.coerceAtLeast(2.5f)) * 2f).roundToInt() / 2f
+                                localSessionWeights[activeNormExerciseKey] = rounded
+                                onUpdateSessionExerciseWeightKg(budgetedActiveVar.name, rounded)
+                                showPlateCalculatorDialog = false
+                                TacticalAudioHaptics.triggerClickPulse(context)
+                            },
+                            onDismiss = { showPlateCalculatorDialog = false }
+                        )
+                    }
 
                     ActiveSetScreenView(
                         playlistIndex = safePlaylistIndex,
@@ -1147,50 +1931,121 @@ fun CombatDeckScreen(
                         stageTotalCount = activeItem.stageTotalCount,
                         stageBadgeLabel = stageBadgeLabel,
                         showSkipWarmupButton = activeItem.stageType == SessionStageType.PRE_WARMUP && firstMainPlaylistIndex > safePlaylistIndex,
-                        activeVar = activeVar,
+                        showInitialKickoff = !hasCompletedSessionKickoff && safePlaylistIndex == 0 && currentSetNumber == 1,
+                        showExercisePreview = needsExercisePreview,
+                        previewNonce = previewTriggerNonce,
+                        onKickoffCompleted = {
+                            hasCompletedSessionKickoff = true
+                            needsExercisePreview = false
+                        },
+                        activeVar = budgetedActiveVar,
                         sex = uiState.profile.biologicalSex,
-                        experienceLevel = if (quickStrike != null) challengeLevel else expLevel,
+                        experienceLevel = activeSessionTier,
+                        previousExerciseLog = previousExerciseLog,
+                        lastVsTodayBadge = if (activeItem.stageType == SessionStageType.MAIN_WORKOUT) lastVsTodayInfo.badgeText else "",
+                        ghostTarget = if (activeItem.stageType == SessionStageType.MAIN_WORKOUT) activeGhostTarget else null,
+                        activePrBreakthrough = if (activeItem.stageType == SessionStageType.MAIN_WORKOUT) activePrBreakthrough else null,
+                        useMetricUnits = uiState.profile.useMetricUnits,
+                        isPlateCalculatorProUnlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                            com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES,
+                            uiState.profile.apexPlanTier
+                        ),
+                        onOpenPlateCalculator = if (!budgetedActiveVar.isBodyweight && activeItem.stageType == SessionStageType.MAIN_WORKOUT) {
+                            {
+                                val unlocked = com.example.domain.ApexMonetizationEngine.isFeatureUnlocked(
+                                    com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES,
+                                    uiState.profile.apexPlanTier
+                                )
+                                if (unlocked) {
+                                    showPlateCalculatorDialog = true
+                                } else {
+                                    onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.EXPRESS_BUDGET_AND_PLATES)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onClearNotificationPause = { notificationPaused = false },
                         currentSetNumber = currentSetNumber,
                         prescribedWeightKg = prescribedWeightKg,
-                        canAdjustWeight = quickStrike == null && activeItem.stageType == SessionStageType.MAIN_WORKOUT && !activeVar.isBodyweight && adjustedBaseLoadKg > 0f,
+                        canAdjustWeight = !budgetedActiveVar.isBodyweight,
                         onAdjustWeightKg = { deltaKg ->
-                            onRecordSetEffortAndProgression(activeEx.id, deltaKg)
+                            val nextWeight = (((prescribedWeightKg + deltaKg).coerceAtLeast(2.5f)) * 2f).roundToInt() / 2f
+                            localSessionWeights[activeNormExerciseKey] = nextWeight
+                            onUpdateSessionExerciseWeightKg(budgetedActiveVar.name, nextWeight)
                         },
                         audioCoachMode = audioCoachMode,
                         onSelectAudioCoachMode = onSelectAudioCoachMode,
                         soundEnabled = audioCoachMode != WorkoutAudioCoachMode.MUTED,
+                        isExternallyPaused = isAnyOverlayPaused || showPlateCalculatorDialog,
+                        prepTimerSeconds = prepTimerSeconds,
                         canSwapVariant = activeVariants.size > 1 && activeItem.stageType == SessionStageType.MAIN_WORKOUT,
                         onToggleSound = { handleToggleQuickMute() },
+                        onOpenMusicSheet = { showMusicSheet = true },
+                        onOpenWorkoutSettings = { showWorkoutSettingsSheet = true },
                         onNavigateBack = {
                             handleExitToOriginPage()
                         },
                         onSkipWarmupToMain = {
+                            TacticalAudioHaptics.stopActiveSessionAudio()
+                            hasCompletedSessionKickoff = true
                             currentPlaylistIndex = firstMainPlaylistIndex.coerceAtMost(playlist.size - 1)
                             currentSetNumber = 1
+                            needsExercisePreview = true
+                            previewTriggerNonce += 1
                         },
                         onSelectPlaylistIndex = { targetIdx ->
+                            TacticalAudioHaptics.stopActiveSessionAudio()
+                            hasCompletedSessionKickoff = true
                             currentPlaylistIndex = targetIdx.coerceIn(0, (playlist.size - 1).coerceAtLeast(0))
                             currentSetNumber = 1
+                            needsExercisePreview = true
+                            previewTriggerNonce += 1
                         },
                         onSwapVariant = {
                             if (activeVariants.size > 1) {
                                 swapSheetTarget = activeEx to activeItem.stageLocalIndex
                             }
                         },
-                        onCompleteSet = {
+                        onCompleteSet = { completedRepsOrSec, loggedWeightKg ->
+                            hasCompletedSessionKickoff = true
+                            notificationPaused = false
                             TacticalAudioHaptics.triggerSetLoggedPulse(context)
-                            if (quickStrike == null && activeItem.stageType == SessionStageType.MAIN_WORKOUT) {
-                                onToggleSet(
-                                    sessionDay.id,
-                                    activeEx.id,
+                            val safeRepsOrSec = completedRepsOrSec.coerceAtLeast(1)
+                            val safeWeightKg = if (activeVar.isBodyweight) 0f else loggedWeightKg.coerceAtLeast(0f)
+                            if (safeWeightKg > 0f) {
+                                localSessionWeights[activeNormExerciseKey] = safeWeightKg
+                            }
+                            if (activeItem.stageType == SessionStageType.MAIN_WORKOUT || !activeVar.isBodyweight) {
+                                onRecordExercisePerformance(
                                     activeVar.name,
-                                    currentSetNumber,
-                                    prescribedWeightKg
+                                    safeWeightKg,
+                                    safeRepsOrSec,
+                                    activeVar.isTimedSeconds
                                 )
+                            }
+                            if (quickStrike == null && activeItem.stageType == SessionStageType.MAIN_WORKOUT) {
+                                if (onRecordLiveSetCompleted != null) {
+                                    onRecordLiveSetCompleted(
+                                        sessionDay.id,
+                                        activeEx.id,
+                                        currentSetNumber,
+                                        safeWeightKg
+                                    )
+                                } else {
+                                    onToggleSet(
+                                        sessionDay.id,
+                                        activeEx.id,
+                                        activeVar.name,
+                                        currentSetNumber,
+                                        safeWeightKg
+                                    )
+                                }
                                 totalCompletedSetsCount += 1
-                                totalAccumulatedVolumeKg += (prescribedWeightKg * activeVar.targetRepsCount)
+                                totalAccumulatedVolumeKg += (safeWeightKg * safeRepsOrSec)
                             } else if (quickStrike != null) {
                                 totalCompletedSetsCount += 1
+                                totalAccumulatedVolumeKg += (safeWeightKg * safeRepsOrSec)
                             }
 
                             if (safePlaylistIndex >= playlist.size - 1 && currentSetNumber >= activeVar.totalSets) {
@@ -1204,7 +2059,8 @@ fun CombatDeckScreen(
                                         val nextItem = playlist[(safePlaylistIndex + 1).coerceAtMost(playlist.size - 1)]
                                         val nextVariants = resolveVariantsForItem(nextItem)
                                         val nVarIdx = fallbackIndexMap[nextItem.spec.id] ?: 0
-                                        val nextName = nextVariants[nVarIdx % nextVariants.size].name
+                                        val nextName = customReplacedVariantMap[nextItem.spec.id]?.name
+                                            ?: nextVariants[nVarIdx % nextVariants.size].name
                                         "Next exercise: $nextName"
                                     }
                                     TacticalAudioHaptics.triggerSetCompletedVoice(
@@ -1214,11 +2070,7 @@ fun CombatDeckScreen(
                                         restSeconds = restSecs
                                     )
                                 }
-                                restRemainingMillis = stageRestMillis
-                                totalRestMillis = stageRestMillis
-                                lastAlertSecond = -1
-                                announcedRest30 = false
-                                announcedRest15 = false
+                                startWallClockRest(stageRestMillis)
                                 sessionState = ActiveSessionState.RESTING
                             }
                         }
@@ -1240,10 +2092,19 @@ fun CombatDeckScreen(
                         playlist[nextIdx].stageType
                     }
 
+                    val upNextPrimaryMuscle: String
+                    val upNextEquipmentHint: String
+
                     if (isNextSameEx) {
                         upNextHeading = "UP NEXT  •  SET ${currentSetNumber + 1} OF ${activeVar.totalSets}"
                         upNextAnimType = activeVar.animationType
                         upNextTitle = activeVar.name
+                        upNextPrimaryMuscle = activeVar.primaryMuscle
+                        upNextEquipmentHint = if (activeEnvironment == TrainingEnvironment.HOME || activeVar.isBodyweight) {
+                            "Home Bodyweight ${activeVar.modality}"
+                        } else {
+                            "Gym ${activeVar.modality}"
+                        }
                         val unitLabel = if (activeVar.isTimedSeconds) "Hold" else "Reps"
                         upNextSubtitle = "Set ${currentSetNumber + 1} of ${activeVar.totalSets} • ${activeVar.repPrescription} $unitLabel"
                     } else {
@@ -1251,7 +2112,8 @@ fun CombatDeckScreen(
                         val nextItem = playlist[nextIdx]
                         val nextVariants = resolveVariantsForItem(nextItem)
                         val nVarIdx = fallbackIndexMap[nextItem.spec.id] ?: 0
-                        val nextVar = nextVariants[nVarIdx % nextVariants.size]
+                        val nextVar = customReplacedVariantMap[nextItem.spec.id]
+                            ?: nextVariants[nVarIdx % nextVariants.size]
                         upNextHeading = when (nextItem.stageType) {
                             SessionStageType.PRE_WARMUP -> "WARM-UP PREP  •  ${nextItem.stageLocalIndex + 1} OF ${nextItem.stageTotalCount}"
                             SessionStageType.POST_STRETCH -> "COOL-DOWN STRETCH  •  ${nextItem.stageLocalIndex + 1} OF ${nextItem.stageTotalCount}"
@@ -1259,7 +2121,45 @@ fun CombatDeckScreen(
                         }
                         upNextAnimType = nextVar.animationType
                         upNextTitle = nextVar.name
+                        upNextPrimaryMuscle = nextVar.primaryMuscle
+                        upNextEquipmentHint = if (activeEnvironment == TrainingEnvironment.HOME || nextVar.isBodyweight) {
+                            "Home Bodyweight ${nextVar.modality}"
+                        } else {
+                            "Gym ${nextVar.modality}"
+                        }
                         upNextSubtitle = nextVar.setsAndRepsLabel
+                    }
+
+                    LaunchedEffect(upNextTitle, upNextAnimType, upNextEquipmentHint) {
+                        com.example.system.ExerciseAnimationMediaResolver.prefetchSingleExercise(
+                            context = context,
+                            exerciseName = upNextTitle,
+                            fallbackType = upNextAnimType,
+                            equipmentHint = upNextEquipmentHint
+                        )
+                    }
+
+                    if (showRestNextExerciseInfo) {
+                        val previewVar = if (isNextSameEx) {
+                            activeVar
+                        } else {
+                            val nextIdx = (safePlaylistIndex + 1).coerceAtMost(playlist.size - 1)
+                            val nextItem = playlist[nextIdx]
+                            val nextVariants = resolveVariantsForItem(nextItem)
+                            val nVarIdx = fallbackIndexMap[nextItem.spec.id] ?: 0
+                            customReplacedVariantMap[nextItem.spec.id] ?: nextVariants[nVarIdx % nextVariants.size]
+                        }
+                        ExerciseMasteryCoachDialog(
+                            exerciseName = previewVar.name,
+                            primaryMuscle = "${previewVar.primaryMuscle} • ${previewVar.secondaryMuscle}",
+                            animationType = previewVar.animationType,
+                            sex = uiState.profile.biologicalSex,
+                            existingCues = previewVar.cues,
+                            existingBreathing = previewVar.breathingPattern,
+                            existingMistake = previewVar.commonMistake,
+                            initialTabZeroToHero = false,
+                            onDismiss = { showRestNextExerciseInfo = false }
+                        )
                     }
 
                     RestingScreenView(
@@ -1274,18 +2174,38 @@ fun CombatDeckScreen(
                         upNextTitle = upNextTitle,
                         upNextSubtitle = upNextSubtitle,
                         upNextAnimType = upNextAnimType,
+                        upNextPrimaryMuscle = upNextPrimaryMuscle,
+                        upNextEquipmentHint = upNextEquipmentHint,
+                        currentConfiguredRestSeconds = effectiveRestSeconds,
+                        onChangeRestDurationSeconds = { newSecs ->
+                            customRestSecondsOverride = newSecs
+                            startWallClockRest(newSecs * 1000L)
+                            TacticalAudioHaptics.triggerClickPulse(context)
+                        },
+                        onOpenNextExerciseInfo = { showRestNextExerciseInfo = true },
+                        onOpenMusicSheet = { showMusicSheet = true },
+                        onOpenWorkoutSettings = { showWorkoutSettingsSheet = true },
                         onNavigateBack = {
                             handleExitToOriginPage()
                         },
                         onToggleSound = { handleToggleQuickMute() },
                         onExtendRest = {
-                            restRemainingMillis += 20_000L
+                            if (pausedRestRemainingMs >= 0L) {
+                                pausedRestRemainingMs += 20_000L
+                                restRemainingMillis = pausedRestRemainingMs
+                            } else {
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                val baseEnd = if (restEndRealtimeMs > now) restEndRealtimeMs else (now + restRemainingMillis)
+                                restEndRealtimeMs = baseEnd + 20_000L
+                                restRemainingMillis = (restEndRealtimeMs - now).coerceAtLeast(0L)
+                            }
                             totalRestMillis += 20_000L
                             lastAlertSecond = -1
                             TacticalAudioHaptics.triggerClickPulse(context)
                         },
                         onSkipRest = {
                             TacticalAudioHaptics.triggerClickPulse(context)
+                            needsExercisePreview = false
                             if (currentSetNumber < activeVar.totalSets) {
                                 currentSetNumber += 1
                                 sessionState = ActiveSessionState.ACTIVE_SET
@@ -1316,8 +2236,30 @@ fun CombatDeckScreen(
                     } else {
                         null
                     }
+                    val completedWorkoutTitle = if (quickStrike != null) quickStrike.title else sessionDay.heroSessionTitle
+                    val completedTargetMuscle = quickStrike?.subtitle ?: sessionDay.title
+                    val completedDurationMinutes = WorkoutPerformanceEngine.estimateDurationMinutes(
+                        exercises = effectiveMainSpecs,
+                        budget = selectedTimeBudget,
+                        includeWarmupAndStretch = includeWarmupStretch
+                    )
+                    val showSmartReviewBanner = remember(
+                        sessionPrEvents.size,
+                        uiState.profile.completedWorkoutsCount,
+                        uiState.currentStreakDays,
+                        uiState.profile.lastReviewPromptEpochMs,
+                        uiState.profile.reviewPromptCount
+                    ) {
+                        com.example.domain.SmartReviewPromptPolicy.shouldShowPostWorkoutReviewPrompt(
+                            prCountThisSession = sessionPrEvents.size,
+                            totalCompletedWorkouts = maxOf(1, uiState.profile.completedWorkoutsCount),
+                            activeStreakDays = maxOf(1, uiState.currentStreakDays),
+                            lastReviewPromptEpochMs = uiState.profile.lastReviewPromptEpochMs,
+                            reviewPromptCount = uiState.profile.reviewPromptCount
+                        )
+                    }
                     SessionCompletedView(
-                        dayTitle = if (quickStrike != null) quickStrike.title else sessionDay.heroSessionTitle,
+                        dayTitle = completedWorkoutTitle,
                         isQuickHomeSession = quickStrike != null,
                         challengeDayBadge = challengeDoneLabel,
                         streakDays = maxOf(1, uiState.currentStreakDays),
@@ -1326,17 +2268,31 @@ fun CombatDeckScreen(
                         totalVolumeKg = totalAccumulatedVolumeKg,
                         totalSetsCompleted = totalCompletedSetsCount.coerceAtLeast(3),
                         estimatedKcalBurned = completedKcal,
+                        durationMinutes = completedDurationMinutes,
+                        useMetricUnits = uiState.profile.useMetricUnits,
+                        coachPersona = uiState.profile.coachPersona,
+                        sessionPrEvents = sessionPrEvents,
+                        autoCoachStatusNote = uiState.profile.lastWorkoutFeedbackNote.orEmpty(),
+                        showSmartReviewBanner = showSmartReviewBanner,
+                        onRecordReviewPromptShown = onRecordSmartReviewPromptShown,
+                        isProUser = uiState.profile.apexPlanTier.isPro,
+                        onOpenProUpgrade = {
+                            onOpenProPaywallForFeature(com.example.domain.ApexProFeatureGate.MUSCLE_HEATMAP_AND_REPORT)
+                        },
                         returnButtonLabel = if (uiState.workoutOriginPage == WorkoutOriginPage.WORKOUT_HUB) {
                             "BACK TO WORKOUT ->"
                         } else {
                             "BACK TO DASHBOARD ->"
                         },
+                        onSubmitEffortFeedback = { rating ->
+                            onRecordWorkoutFeedback(completedWorkoutTitle, completedTargetMuscle, rating)
+                        },
                         onReturnHome = {
+                            onClearSessionPrEvents()
                             handleExitToOriginPage()
                         }
                     )
                 }
-            }
         }
     }
 }
@@ -1349,18 +2305,28 @@ private fun PreWorkoutOverviewView(
     activeDaySubtitle: String,
     expectedResultsTimeline: String = "",
     sex: BiologicalSex = BiologicalSex.MALE,
+    trainingEnvironment: TrainingEnvironment = TrainingEnvironment.GYM,
+    onSelectTrainingEnvironment: (TrainingEnvironment) -> Unit = {},
     trackSummaryLine: String = "",
     blueprint: PersonalTrainingBlueprint? = null,
     durationBadgeText: String = "38 min",
     estimatedKcalBurn: Int = 285,
     intensityMode: WorkoutIntensityMode = WorkoutIntensityMode.MODERATE,
     onSelectIntensity: (WorkoutIntensityMode) -> Unit = {},
+    selectedTimeBudget: WorkoutTimeBudget = WorkoutTimeBudget.FULL_PLAN,
+    isExpressBudgetUnlocked: Boolean = true,
+    onSelectTimeBudget: (WorkoutTimeBudget) -> Unit = {},
     isQuickHomeSession: Boolean = false,
     isMultiDayChallenge: Boolean = false,
     challengeTotalDays: Int = 0,
     completedChallengeDays: Set<Int> = emptySet(),
     selectedChallengeDay: Int = 1,
+    nextUnfinishedChallengeDay: Int = 1,
+    challengeRoadmap: List<ChallengeDayPlan> = emptyList(),
+    activeChallengeDayPlan: ChallengeDayPlan? = null,
+    isSelectedChallengeDayUnlocked: Boolean = true,
     onSelectChallengeDay: (Int) -> Unit = {},
+    onLogChallengeRestDay: () -> Unit = {},
     availableDays: List<CombatDaySpec> = emptyList(),
     activeDayIndex: Int = 0,
     onSelectDay: (Int) -> Unit = {},
@@ -1368,11 +2334,16 @@ private fun PreWorkoutOverviewView(
     onSelectExperienceLevel: (ExperienceLevel) -> Unit = {},
     warmupSpecs: List<CombatExerciseSpec> = emptyList(),
     mainExercises: List<CombatExerciseSpec>,
+    hasCustomMainEdits: Boolean = false,
+    onMoveMainExercise: (Int, Int) -> Unit = { _, _ -> },
+    onRemoveMainExercise: (String) -> Unit = {},
+    onResetMainOrder: () -> Unit = {},
     stretchSpecs: List<CombatExerciseSpec> = emptyList(),
     getWarmupOrStretchVariant: (CombatExerciseSpec, SessionStageType) -> ExerciseFallbackVariant,
     getMainVariant: (CombatExerciseSpec, Int) -> ExerciseFallbackVariant,
     getMainPrescribedLoadText: (CombatExerciseSpec, ExerciseFallbackVariant) -> String = { _, _ -> "Bodyweight" },
     onOpenSwapSheet: (CombatExerciseSpec, Int) -> Unit = { _, _ -> },
+    onOpenWorkoutSettings: () -> Unit = {},
     onStartFullWorkout: () -> Unit,
     onStartSkipWarmup: () -> Unit = {},
     onNavigateBack: () -> Unit,
@@ -1382,6 +2353,7 @@ private fun PreWorkoutOverviewView(
     val totalExercisesCount = warmupSpecs.size + mainExercises.size + stretchSpecs.size
     val totalSets = allMainVariants.sumOf { it.totalSets }
     var expandedIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var isEditingMainList by rememberSaveable { mutableStateOf(false) }
     var overviewCoachTarget by remember {
         mutableStateOf<Triple<ExerciseFallbackVariant, Pair<CombatExerciseSpec, Int>?, Boolean>?>(null)
     }
@@ -1420,11 +2392,12 @@ private fun PreWorkoutOverviewView(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(186.dp)
+                    .height(136.dp)
             ) {
-                Image(
-                    painter = painterResource(id = coverResId),
+                com.example.ui.components.FastDrawableImage(
+                    resId = coverResId,
                     contentDescription = activeDayTitle,
+                    alignment = Alignment.TopCenter,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -1453,8 +2426,9 @@ private fun PreWorkoutOverviewView(
                     IconButton(
                         onClick = onNavigateBack,
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(Color.White.copy(alpha = 0.94f), CircleShape)
+                            .size(48.dp)
+                            .background(PureWhiteCard.copy(alpha = 0.94f), CircleShape)
+                            .border(1.dp, CardBorderLight, CircleShape)
                             .shadow(2.dp, CircleShape)
                             .testTag("btn_overview_back")
                     ) {
@@ -1469,27 +2443,36 @@ private fun PreWorkoutOverviewView(
                     if (!isQuickHomeSession && availableDays.size > 1) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.94f),
+                            color = PureWhiteCard.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, CardBorderLight),
                             shadowElevation = 2.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                modifier = Modifier.padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 availableDays.forEachIndexed { idx, _ ->
                                     val selected = idx == activeDayIndex
                                     Surface(
                                         onClick = { onSelectDay(idx) },
                                         shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) ExerciseTitleDark else Color.Transparent
+                                        color = if (selected) ExerciseTitleDark else Color.Transparent,
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
                                     ) {
-                                        Text(
-                                            text = "D${idx + 1}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (selected) Color.White else ExerciseTitleDark,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = "D${idx + 1}",
+                                                fontSize = 12.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) OnInvertedInk else ExerciseTitleDark,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1499,8 +2482,9 @@ private fun PreWorkoutOverviewView(
                     IconButton(
                         onClick = onResetWorkout,
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(Color.White.copy(alpha = 0.94f), CircleShape)
+                            .size(48.dp)
+                            .background(PureWhiteCard.copy(alpha = 0.94f), CircleShape)
+                            .border(1.dp, CardBorderLight, CircleShape)
                             .shadow(2.dp, CircleShape)
                             .testTag("btn_overview_reset")
                     ) {
@@ -1525,23 +2509,50 @@ private fun PreWorkoutOverviewView(
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = eyebrowText,
-                            fontSize = 11.sp,
-                            color = TextSecondarySlate,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp
-                        )
-                        Text(
-                            text = activeDayTitle,
-                            fontSize = 23.sp,
-                            lineHeight = 28.sp,
-                            color = ExerciseTitleDark,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = eyebrowText,
+                                fontSize = 12.sp,
+                                color = TextSecondarySlate,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.4.sp
+                            )
+                            Text(
+                                text = activeDayTitle,
+                                fontSize = 23.sp,
+                                lineHeight = 28.sp,
+                                color = ExerciseTitleDark,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Surface(
+                            onClick = onOpenWorkoutSettings,
+                            shape = CircleShape,
+                            color = NeutralToggleTrack,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_overview_workout_settings")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Workout Settings",
+                                    tint = ExerciseTitleDark,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
 
                     Row(
@@ -1572,27 +2583,15 @@ private fun PreWorkoutOverviewView(
                     }
 
                     if (expectedResultsTimeline.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFEFF6FF),
-                            border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                        Text(
+                            text = "Expected timeline: $expectedResultsTimeline",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondarySlate,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("card_overview_results_timeline")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "EXPECTED RESULTS: $expectedResultsTimeline",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF1E3A8A)
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -1601,8 +2600,8 @@ private fun PreWorkoutOverviewView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // 2A. Scheduled Workout Intensity Selector: [ Simple | Moderate | Extensive ]
                 if (!isQuickHomeSession) {
@@ -1614,29 +2613,113 @@ private fun PreWorkoutOverviewView(
                     )
                 }
 
-                // 2B. Interactive Day 1 -> Day 7 / Day 28 Challenge Roadmap (when opening a Multi-Day Challenge!)
+                // 2A-2. 15m / 30m / 45m Time-Budget Reshaper (preserves compound moves first)
+                if (!isMultiDayChallenge) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = PureWhiteCard,
+                        border = BorderStroke(1.dp, hairlineSubtle),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_time_budget_reshaper")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "TIME BUDGET",
+                                    fontSize = 11.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextSecondarySlate,
+                                    letterSpacing = 0.8.sp
+                                )
+                                Text(
+                                    text = if (selectedTimeBudget == WorkoutTimeBudget.FULL_PLAN) {
+                                        "Full prescription"
+                                    } else {
+                                        "${selectedTimeBudget.title} • ${selectedTimeBudget.recommendedRestSec}s rest"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selectedTimeBudget == WorkoutTimeBudget.FULL_PLAN) TextSecondarySlate else PrimaryActionBlue,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                WorkoutTimeBudget.entries.forEach { budget ->
+                                    val isSelected = selectedTimeBudget == budget
+                                    val isLockedChip = budget != WorkoutTimeBudget.FULL_PLAN && !isExpressBudgetUnlocked
+                                    Surface(
+                                        onClick = { onSelectTimeBudget(budget) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSelected) ExerciseTitleDark else SoftSurfaceTint,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) ExerciseTitleDark else hairlineSubtle
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("chip_time_budget_${budget.id.lowercase()}")
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = budget.chipLabel,
+                                                fontSize = 12.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) OnInvertedInk else ExerciseTitleDark,
+                                                maxLines = 1,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                            if (isLockedChip) {
+                                                Text(
+                                                    text = "PRO",
+                                                    fontSize = 8.5.sp,
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextSecondarySlate,
+                                                    letterSpacing = 0.5.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (!isExpressBudgetUnlocked) {
+                                Text(
+                                    text = "Short on time? Pro reshapes today's session to 15m or 30m while keeping every primary lift.",
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    color = TextSecondarySlate
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2B. Interactive Day 1 -> Day 7 / Day 28 Challenge Roadmap (with Rest Days, Sequential Unlock & Read-Only Preview)
                 if (isMultiDayChallenge && challengeTotalDays > 0) {
                     val dayChipScroll = rememberScrollState()
                     val challengeFrac = (completedChallengeDays.size.toFloat() / challengeTotalDays.toFloat()).coerceIn(0f, 1f)
-                    val titleLower = activeDayTitle.lowercase()
-                    val isCalisthenicsChallenge = "calisthenics" in titleLower ||
-                        "planche" in titleLower || "handstand" in titleLower
-                    val weekPhaseHint = when {
-                        isCalisthenicsChallenge && challengeTotalDays >= 28 -> when {
-                            selectedChallengeDay <= 7 -> "Stage 1 (Week 1) • Push-Ups, Assisted Pulls, Squats & Hollow Plank"
-                            selectedChallengeDay <= 14 -> "Stage 2 (Week 2) • Strict Pull-Ups, Parallel Dips & Wall Handstand"
-                            selectedChallengeDay <= 21 -> "Stage 3 (Week 3) • Bar Muscle-Up Power & Tuck Front Lever"
-                            else -> "Stage 4 (Week 4) • Planche Lean, Human Flag, L-Sit & Pistol Squat"
-                        }
-                        isCalisthenicsChallenge -> when {
-                            selectedChallengeDay <= 7 -> "Phase 1 (Days 1–7) • Scapular Control, Hollow Line & Skill Prep"
-                            else -> "Phase 2 (Days 8–14) • Strict Skill Holds, Transitions & Full Lockout"
-                        }
-                        selectedChallengeDay <= 7 -> "Week 1 • Master clean form & full range"
-                        selectedChallengeDay <= 14 -> "Week 2 • Steady tempo & crisp control"
-                        selectedChallengeDay <= 21 -> "Week 3 • Peak muscle contraction"
-                        else -> "Week 4 • Final sculpting push"
-                    }
+                    val activeDayTitleLine = activeChallengeDayPlan?.dayTitle ?: "Day $selectedChallengeDay"
+                    val activeDayFocusLine = activeChallengeDayPlan?.dayFocusSubtitle ?: "Progressive daily workout"
+
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = PureWhiteCard,
@@ -1666,9 +2749,11 @@ private fun PreWorkoutOverviewView(
                                 ) {
                                     Text(
                                         text = "${completedChallengeDays.size} / $challengeTotalDays Done",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF1D63ED),
+                                        fontSize = 12.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextSecondarySlate,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1692,70 +2777,157 @@ private fun PreWorkoutOverviewView(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 (1..challengeTotalDays).forEach { dayNum ->
+                                    val dayPlan = challengeRoadmap.getOrNull(dayNum - 1)
                                     val isSelectedDay = dayNum == selectedChallengeDay
                                     val isDoneDay = dayNum in completedChallengeDays
+                                    val isUnlockedDay = ChallengeRoadmapEngine.isChallengeDayUnlocked(dayNum, completedChallengeDays)
+                                    val isRestDay = dayPlan?.isRestRecoveryDay == true
+
                                     Surface(
                                         onClick = { onSelectChallengeDay(dayNum) },
                                         shape = RoundedCornerShape(10.dp),
                                         color = when {
                                             isSelectedDay -> ExerciseTitleDark
-                                            isDoneDay -> Color(0xFFDCFCE7)
-                                            else -> SoftSurfaceTint
+                                            isDoneDay -> EmeraldSuccessLight
+                                            isRestDay && isUnlockedDay -> EmeraldSuccessLight
+                                            !isUnlockedDay -> SoftSurfaceTint
+                                            else -> InnerFrameSurface
                                         },
                                         border = BorderStroke(
                                             1.dp,
                                             when {
                                                 isSelectedDay -> ExerciseTitleDark
-                                                isDoneDay -> Color(0xFF86EFAC)
+                                                isDoneDay -> EmeraldSuccess.copy(alpha = 0.55f)
+                                                isRestDay && isUnlockedDay -> EmeraldSuccess.copy(alpha = 0.45f)
                                                 else -> hairlineSubtle
                                             }
                                         ),
                                         modifier = Modifier
-                                            .defaultMinSize(minWidth = 46.dp, minHeight = 42.dp)
+                                            .defaultMinSize(minWidth = 54.dp, minHeight = 48.dp)
                                             .testTag("challenge_day_pill_$dayNum")
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Text(
                                                 text = "D$dayNum",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 12.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
                                                 color = when {
-                                                    isSelectedDay -> Color.White
-                                                    isDoneDay -> Color(0xFF15803D)
+                                                    isSelectedDay -> OnInvertedInk
+                                                    isDoneDay -> EmeraldSuccess
+                                                    !isUnlockedDay -> TextSecondarySlate
                                                     else -> ExerciseTitleDark
                                                 }
                                             )
-                                            Text(
-                                                text = if (isDoneDay) "✓" else "•",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = when {
-                                                    isSelectedDay -> Color.White.copy(alpha = 0.85f)
-                                                    isDoneDay -> Color(0xFF15803D)
-                                                    else -> TextSecondarySlate
-                                                }
-                                            )
+                                            if (!isUnlockedDay && !isDoneDay) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Lock,
+                                                    contentDescription = "Locked preview day $dayNum",
+                                                    tint = if (isSelectedDay) OnInvertedInk.copy(alpha = 0.85f) else TextSecondarySlate,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = when {
+                                                        isDoneDay -> "✓"
+                                                        isRestDay -> "REST"
+                                                        dayPlan?.isBenchmarkDay == true -> "★"
+                                                        else -> "•"
+                                                    },
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = when {
+                                                        isSelectedDay -> OnInvertedInk.copy(alpha = 0.9f)
+                                                        isDoneDay -> EmeraldSuccess
+                                                        isRestDay -> EmeraldSuccess
+                                                        else -> TextSecondarySlate
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            Text(
-                                text = "Day $selectedChallengeDay  •  $weekPhaseHint",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextSecondarySlate
-                            )
+                            // Active Day Focus Summary
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "Day $selectedChallengeDay (Week ${activeChallengeDayPlan?.weekNumber ?: 1}) • $activeDayTitleLine",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExerciseTitleDark
+                                )
+                                Text(
+                                    text = activeDayFocusLine,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = TextSecondarySlate
+                                )
+                            }
+
+                            activeChallengeDayPlan?.benchmarkPrompt?.let { promptText ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SoftSurfaceTint,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("banner_challenge_benchmark")
+                                ) {
+                                    Text(
+                                        text = promptText,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ExerciseTitleDark,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+
+                            // Locked Future Day Read-Only Preview Banner
+                            if (!isSelectedChallengeDayUnlocked) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SoftSurfaceTint,
+                                    border = BorderStroke(1.dp, HairlineBorderStrong),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("banner_challenge_locked_preview")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = "Preview locked",
+                                            tint = TextSecondarySlate,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "PREVIEW ONLY — Complete Day ${selectedChallengeDay - 1} to unlock Day $selectedChallengeDay.",
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = ExerciseTitleDark
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                // 2C. Compact Standalone Level Selector (for Challenges & Quick Packs)
-                if (isQuickHomeSession) {
+                // 2C. Coach Tier Selector (Beginner • Intermediate • Advanced — shown on ALL workouts!)
+                run {
+                    val activeTierInfo = com.example.domain.ApexCoachIntelligence.profileFor(experienceLevel)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = PureWhiteCard,
@@ -1766,16 +2938,30 @@ private fun PreWorkoutOverviewView(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Difficulty Level",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ExerciseTitleDark
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Coach Tier",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExerciseTitleDark
+                                )
+                                Text(
+                                    text = activeTierInfo.tempoLabel,
+                                    fontSize = 12.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondarySlate,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                            }
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFE5ECF4),
+                                color = SoftPillSurface,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("challenge_experience_selector")
@@ -1794,15 +2980,15 @@ private fun PreWorkoutOverviewView(
                                             color = if (selected) ExerciseTitleDark else Color.Transparent,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(38.dp)
+                                                .defaultMinSize(minHeight = 48.dp)
                                                 .testTag("challenge_level_${lvl.name.lowercase()}")
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = lvl.challengeLabel,
                                                     fontSize = 12.sp,
-                                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                    color = if (selected) Color.White else ExerciseTitleDark,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    color = if (selected) OnInvertedInk else TextSecondarySlate,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -1811,6 +2997,13 @@ private fun PreWorkoutOverviewView(
                                     }
                                 }
                             }
+
+                            Text(
+                                text = activeTierInfo.coachingFocusLine,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = TextSecondarySlate
+                            )
                         }
                     }
                 }
@@ -1828,23 +3021,25 @@ private fun PreWorkoutOverviewView(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = blueprint.headlineBadge.uppercase(),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF1D63ED),
-                                letterSpacing = 0.4.sp,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondarySlate,
+                                letterSpacing = 0.3.sp,
                                 maxLines = 1
                             )
                             Text(
                                 text = blueprint.repSchemeBadge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.SemiBold,
                                 color = ExerciseTitleDark,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 8.dp)
@@ -1857,36 +3052,16 @@ private fun PreWorkoutOverviewView(
                     WeeklySchedulePlanner.plainWhyWorkoutWorks(activeDayTitle)
                 }
                 if (workoutSynergyNote != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF0F9FF),
-                        border = BorderStroke(1.dp, Color(0xFFBAE6FD)),
+                    Text(
+                        text = workoutSynergyNote,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = TextSecondarySlate,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("card_workout_synergy_explain")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "HOW THIS WORKOUT WORKS",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0369A1),
-                                letterSpacing = 0.5.sp
-                            )
-                            Text(
-                                text = workoutSynergyNote,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF0F172A)
-                            )
-                        }
-                    }
+                    )
                 }
 
                 // 3. Clean Warm-Up Prep Card (Neutral border, clean warm dot accent)
@@ -1951,14 +3126,14 @@ private fun PreWorkoutOverviewView(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
-                                        AnimatedWorkoutCharacter(
-                                            animationType = wVar.animationType,
+                                        ExerciseGifStage(
                                             exerciseName = wSpec.name,
-                                            containerColor = Color.White,
-                                            modifier = Modifier
-                                                .size(54.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White)
+                                            animationType = wVar.animationType,
+                                            primaryMuscle = wSpec.primaryMuscle,
+                                            equipmentHint = wVar.modality,
+                                            cornerRadius = 16.dp,
+                                            innerPadding = 4.dp,
+                                            modifier = Modifier.size(56.dp)
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
@@ -1972,8 +3147,9 @@ private fun PreWorkoutOverviewView(
                                             )
                                             Text(
                                                 text = warmupPurpose,
-                                                fontSize = 11.sp,
-                                                lineHeight = 15.sp,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.Normal,
                                                 color = TextSecondarySlate,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
@@ -1982,8 +3158,10 @@ private fun PreWorkoutOverviewView(
                                         Text(
                                             text = wSpec.repPrescription,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFFEA580C)
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFEA580C),
+                                            style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
                                 }
@@ -1992,7 +3170,7 @@ private fun PreWorkoutOverviewView(
                     }
                 }
 
-                // 4. Clean Main Workout Sheet + 1-Tap Switch Exercise Button on Every Row
+                // 4. Clean Main Workout Sheet + Edit/Reorder Toggle + Direct ⇄ Swap on Every Row
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2006,20 +3184,69 @@ private fun PreWorkoutOverviewView(
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
-                                    .background(Color(0xFF1D63ED), CircleShape)
+                                    .background(ExerciseTitleDark, CircleShape)
                             )
                             Text(
                                 text = "Main Workout Sets",
                                 fontSize = 16.sp,
                                 color = ExerciseTitleDark,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(
-                            text = "Tap for form • ⇄ to switch",
-                            fontSize = 12.sp,
-                            color = TextSecondarySlate
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (hasCustomMainEdits) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onResetMainOrder() }
+                                        .padding(horizontal = 10.dp)
+                                        .testTag("btn_overview_reset_order")
+                                ) {
+                                    Text(
+                                        text = "Reset",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFDC2626)
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    isEditingMainList = !isEditingMainList
+                                    if (isEditingMainList) expandedIndex = -1
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isEditingMainList) ExerciseTitleDark else SoftPillSurface,
+                                border = BorderStroke(1.dp, if (isEditingMainList) ExerciseTitleDark else hairlineSubtle),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("btn_overview_edit_toggle")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = if (isEditingMainList) "Done editing" else "Edit exercise order",
+                                        tint = if (isEditingMainList) OnInvertedInk else ExerciseTitleDark,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (isEditingMainList) "Done" else "Edit",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isEditingMainList) OnInvertedInk else ExerciseTitleDark
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Surface(
@@ -2036,55 +3263,41 @@ private fun PreWorkoutOverviewView(
                                     HorizontalDivider(color = hairlineSubtle)
                                 }
                                 val variant = getMainVariant(spec, idx)
-                                val isExpanded = expandedIndex == idx
+                                val isExpanded = !isEditingMainList && expandedIndex == idx
 
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { expandedIndex = if (isExpanded) -1 else idx }
-                                        .padding(horizontal = 14.dp, vertical = 14.dp)
+                                        .clickable(enabled = !isEditingMainList) {
+                                            expandedIndex = if (isExpanded) -1 else idx
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
                                         .testTag("card_exercise_overview_$idx"),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        AnimatedWorkoutCharacter(
-                                            animationType = variant.animationType,
+                                        ExerciseGifStage(
                                             exerciseName = variant.name,
-                                            containerColor = Color.White,
-                                            modifier = Modifier
-                                                .size(62.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White)
+                                            animationType = variant.animationType,
+                                            primaryMuscle = variant.primaryMuscle,
+                                            equipmentHint = if (variant.isBodyweight) {
+                                                "Home Bodyweight ${variant.modality}"
+                                            } else {
+                                                "Gym ${variant.modality}"
+                                            },
+                                            cornerRadius = 16.dp,
+                                            innerPadding = 4.dp,
+                                            modifier = Modifier.size(58.dp)
                                         )
 
                                         Column(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            val muscleTag = WeeklySchedulePlanner.whatExerciseDealsWith(
-                                                variant.name,
-                                                variant.primaryMuscle
-                                            )
-                                            val rolePrefix = when {
-                                                idx == 0 -> "1 • PRIMARY COMPOUND"
-                                                idx == mainExercises.lastIndex && mainExercises.size >= 4 ->
-                                                    "${idx + 1} • FINISHER"
-                                                idx == 1 -> "2 • SECONDARY ANGLE"
-                                                else -> "${idx + 1} • TARGETED SCULPT"
-                                            }
-                                            Text(
-                                                text = "$rolePrefix  •  ${muscleTag.uppercase()}",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color(0xFF1D63ED),
-                                                letterSpacing = 0.4.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
                                             Text(
                                                 text = variant.name,
                                                 fontSize = 15.sp,
@@ -2093,76 +3306,97 @@ private fun PreWorkoutOverviewView(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            val plainPurpose = WeeklySchedulePlanner.plainPurposeForExercise(
-                                                exerciseName = variant.name,
-                                                primaryMuscle = variant.primaryMuscle,
-                                                workoutContextTitle = activeDayTitle
-                                            )
-                                            Text(
-                                                text = plainPurpose,
-                                                fontSize = 11.sp,
-                                                lineHeight = 15.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color(0xFF334155),
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
                                             val loadBadgeText = getMainPrescribedLoadText(spec, variant)
                                             Text(
                                                 text = "${variant.setsAndRepsLabel}  •  $loadBadgeText",
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.Medium,
+                                                color = ExerciseTitleDark,
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val muscleTag = WeeklySchedulePlanner.whatExerciseDealsWith(
+                                                variant.name,
+                                                variant.primaryMuscle
+                                            )
+                                            Text(
+                                                text = "${idx + 1}. $muscleTag",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Normal,
                                                 color = TextSecondarySlate,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Surface(
-                                                onClick = {
-                                                    overviewCoachTarget = Triple(variant, spec to idx, true)
-                                                },
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = Color(0xFFFFF7ED),
-                                                border = BorderStroke(1.dp, Color(0xFFFED7AA)),
-                                                modifier = Modifier
-                                                    .padding(top = 2.dp)
-                                                    .testTag("btn_overview_zero_to_hero_$idx")
-                                            ) {
-                                                Text(
-                                                    text = "Can't do it? 0→Hero Tips →",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFF9A3412),
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                                )
-                                            }
                                         }
 
-                                        Surface(
-                                            onClick = { onOpenSwapSheet(spec, idx) },
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = SoftSurfaceTint,
-                                            border = BorderStroke(1.dp, hairlineSubtle),
-                                            modifier = Modifier
-                                                .defaultMinSize(minHeight = 36.dp)
-                                                .testTag("btn_overview_swap_$idx")
-                                        ) {
+                                        if (isEditingMainList) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.SwapHoriz,
-                                                    contentDescription = "Switch exercise",
-                                                    tint = ExerciseTitleDark,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                                Text(
-                                                    text = "Switch",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = ExerciseTitleDark
-                                                )
+                                                IconButton(
+                                                    onClick = { onMoveMainExercise(idx, idx - 1) },
+                                                    enabled = idx > 0,
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .testTag("btn_overview_move_up_$idx")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ArrowUpward,
+                                                        contentDescription = "Move Up",
+                                                        tint = if (idx > 0) ExerciseTitleDark else TextMutedSlate.copy(alpha = 0.45f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { onMoveMainExercise(idx, idx + 1) },
+                                                    enabled = idx < mainExercises.lastIndex,
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .testTag("btn_overview_move_down_$idx")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ArrowDownward,
+                                                        contentDescription = "Move Down",
+                                                        tint = if (idx < mainExercises.lastIndex) ExerciseTitleDark else TextMutedSlate.copy(alpha = 0.45f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { onRemoveMainExercise(spec.id) },
+                                                    enabled = mainExercises.size > 1,
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .testTag("btn_overview_remove_$idx")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Remove exercise",
+                                                        tint = if (mainExercises.size > 1) Color(0xFFDC2626) else TextMutedSlate.copy(alpha = 0.45f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            Surface(
+                                                onClick = { onOpenSwapSheet(spec, idx) },
+                                                shape = CircleShape,
+                                                color = SoftPillSurface,
+                                                border = BorderStroke(1.dp, hairlineSubtle),
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("btn_overview_swap_$idx")
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.SwapHoriz,
+                                                        contentDescription = "Switch exercise",
+                                                        tint = ExerciseTitleDark,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -2178,21 +3412,22 @@ private fun PreWorkoutOverviewView(
                                             Text(
                                                 text = variant.singleFormTip,
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = ExerciseTitleDark
                                             )
                                             variant.cues.forEachIndexed { stepIdx, cue ->
                                                 Text(
                                                     text = "${stepIdx + 1}. $cue",
                                                     fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Normal,
                                                     color = TextSecondarySlate,
                                                     lineHeight = 17.sp
                                                 )
                                             }
                                             Text(
                                                 text = "Avoid: ${variant.commonMistake}",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
                                                 color = ExerciseTitleDark
                                             )
                                             Surface(
@@ -2203,17 +3438,17 @@ private fun PreWorkoutOverviewView(
                                                 color = ExerciseTitleDark,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .defaultMinSize(minHeight = 38.dp)
+                                                    .defaultMinSize(minHeight = 48.dp)
                                                     .testTag("btn_expanded_zero_to_hero_$idx")
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                                                 ) {
                                                     Text(
                                                         text = "Open 4-Step 0 → Hero Mastery Guide",
                                                         fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         color = Color.White
                                                     )
                                                 }
@@ -2288,14 +3523,14 @@ private fun PreWorkoutOverviewView(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
-                                        AnimatedWorkoutCharacter(
-                                            animationType = sVar.animationType,
+                                        ExerciseGifStage(
                                             exerciseName = sSpec.name,
-                                            containerColor = Color.White,
-                                            modifier = Modifier
-                                                .size(54.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White)
+                                            animationType = sVar.animationType,
+                                            primaryMuscle = sSpec.primaryMuscle,
+                                            equipmentHint = sVar.modality,
+                                            cornerRadius = 16.dp,
+                                            innerPadding = 4.dp,
+                                            modifier = Modifier.size(56.dp)
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
@@ -2309,8 +3544,9 @@ private fun PreWorkoutOverviewView(
                                             )
                                             Text(
                                                 text = stretchPurpose,
-                                                fontSize = 11.sp,
-                                                lineHeight = 15.sp,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.Normal,
                                                 color = TextSecondarySlate,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
@@ -2319,8 +3555,10 @@ private fun PreWorkoutOverviewView(
                                         Text(
                                             text = sSpec.repPrescription,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFF0D9488)
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0D9488),
+                                            style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
                                 }
@@ -2329,8 +3567,9 @@ private fun PreWorkoutOverviewView(
 
                                 Text(
                                     text = "Holding 30s stretches after lifting prevents shortened muscles and keeps your posture upright.",
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.Normal,
                                     color = TextSecondarySlate,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                 )
@@ -2354,39 +3593,113 @@ private fun PreWorkoutOverviewView(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Button(
-                            onClick = onStartFullWorkout,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("btn_start_workout_from_overview"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ExerciseTitleDark,
-                                contentColor = PureWhiteCard
-                            )
-                        ) {
-                            Text(
-                                text = if (isMultiDayChallenge) "START DAY $selectedChallengeDay" else "START WORKOUT",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = PureWhiteCard,
-                                letterSpacing = 0.5.sp
-                            )
+                        val isRestRecoveryDay = isMultiDayChallenge && activeChallengeDayPlan?.isRestRecoveryDay == true
+                        when {
+                            isMultiDayChallenge && !isSelectedChallengeDayUnlocked -> {
+                                Button(
+                                    onClick = { onSelectChallengeDay(nextUnfinishedChallengeDay) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("btn_jump_to_unlocked_day"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF475569),
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(
+                                        text = "COMPLETE DAY $nextUnfinishedChallengeDay TO UNLOCK",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        letterSpacing = 0.4.sp
+                                    )
+                                }
+                            }
+                            isRestRecoveryDay -> {
+                                Button(
+                                    onClick = onLogChallengeRestDay,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("btn_log_challenge_rest_day"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PrimaryActionBlue,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (selectedChallengeDay < challengeTotalDays) {
+                                            "LOG REST DAY & UNLOCK DAY ${selectedChallengeDay + 1}"
+                                        } else {
+                                            "LOG RECOVERY DAY ✓"
+                                        },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        letterSpacing = 0.4.sp
+                                    )
+                                }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onStartFullWorkout() }
+                                        .padding(horizontal = 12.dp)
+                                        .testTag("btn_start_optional_recovery_stretch")
+                                ) {
+                                    Text(
+                                        text = "Want to loosen up? Start 8-Min Recovery Stretch →",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondarySlate
+                                    )
+                                }
+                            }
+                            else -> {
+                                Button(
+                                    onClick = onStartFullWorkout,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("btn_start_workout_from_overview"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PrimaryActionBlue,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (isMultiDayChallenge) "START DAY $selectedChallengeDay" else "START WORKOUT",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                }
+                            }
                         }
 
                         if (!isQuickHomeSession && warmupSpecs.isNotEmpty()) {
-                            Text(
-                                text = "Already warmed up? Skip to Main Workout →",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextSecondarySlate,
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable { onStartSkipWarmup() }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 12.dp)
                                     .testTag("btn_skip_warmup_overview")
-                            )
+                            ) {
+                                Text(
+                                    text = "Already warmed up? Skip to Main Workout →",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondarySlate
+                                )
+                            }
                         }
                     }
                 }
@@ -2408,14 +3721,16 @@ private enum class RepRhythmMode(val label: String, val multiplier: Float) {
 }
 
 /**
- * SCREEN 2: GUIDED WORKOUT-TOGETHER HUMAN COACH
- * - Top half: Bright athletic studio stage with anatomically welded human instructor moving WITH you.
- * - "READY TO GO!" only runs once at the very start of the session (never double-blocking after Rest).
- * - Counts every single rep clearly from 1..N in lockstep with the human coach, visual rep pips,
- *   set indicators, and live-progress "✓ DONE SET" button.
+ * SCREEN 2: REAL GYM & GUIDED WORKOUT PLAYER
+ * - Top half: Clean pure-white looping ExerciseGifStage + floating controls.
+ * - Rep-based sets (isTimedSeconds == false): ZERO auto-counting & ZERO auto-completing.
+ *   Displays one concise form cue, Coach Memory pill ("Last time: 37.5 kg × 10"),
+ *   thumb-friendly Weight Stepper ([ -2.5 kg ] 40.0 kg [ +2.5 kg ]) and Actual Reps Stepper ([ -1 ] 10 Reps [ +1 ]).
+ * - Timed holds/intervals (isTimedSeconds == true): Automatic countdown timer (00:30 -> 00:00).
+ * - Primary "✓ DONE SET" CTA is consistently Electric Royal Blue (#2563EB) across all phases.
  */
 @Composable
-private fun ActiveSetScreenView(
+internal fun ActiveSetScreenView(
     playlistIndex: Int,
     totalPlaylistItems: Int,
     phaseStartPlaylistIndex: Int = 0,
@@ -2424,9 +3739,21 @@ private fun ActiveSetScreenView(
     stageTotalCount: Int = 1,
     stageBadgeLabel: String,
     showSkipWarmupButton: Boolean,
+    showInitialKickoff: Boolean = false,
+    showExercisePreview: Boolean = false,
+    previewNonce: Int = 0,
+    onKickoffCompleted: () -> Unit = {},
     activeVar: ExerciseFallbackVariant,
     sex: BiologicalSex = BiologicalSex.MALE,
     experienceLevel: ExperienceLevel = ExperienceLevel.BEGINNER_JOINT_SAFE,
+    previousExerciseLog: com.example.domain.ExerciseLastLog? = null,
+    lastVsTodayBadge: String = "",
+    ghostTarget: GhostTargetAdvice? = null,
+    activePrBreakthrough: PrBreakthroughEvent? = null,
+    useMetricUnits: Boolean = true,
+    isPlateCalculatorProUnlocked: Boolean = true,
+    onOpenPlateCalculator: (() -> Unit)? = null,
+    onClearNotificationPause: () -> Unit = {},
     currentSetNumber: Int,
     prescribedWeightKg: Float,
     canAdjustWeight: Boolean = false,
@@ -2434,280 +3761,294 @@ private fun ActiveSetScreenView(
     audioCoachMode: WorkoutAudioCoachMode = WorkoutAudioCoachMode.BOTH_ACTIVE,
     onSelectAudioCoachMode: (WorkoutAudioCoachMode) -> Unit = {},
     soundEnabled: Boolean,
+    isExternallyPaused: Boolean = false,
+    prepTimerSeconds: Int = 6,
     canSwapVariant: Boolean = true,
+    forceWaitForMediaInTest: Boolean = false,
     onToggleSound: () -> Unit,
+    onOpenMusicSheet: () -> Unit = {},
+    onOpenWorkoutSettings: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onSkipWarmupToMain: () -> Unit = {},
     onSelectPlaylistIndex: (Int) -> Unit = {},
     onSwapVariant: () -> Unit,
-    onCompleteSet: () -> Unit
+    onCompleteSet: (completedRepsOrSec: Int, loggedWeightKg: Float) -> Unit
 ) {
     val context = LocalContext.current
     val voiceEnabled = audioCoachMode.voiceEnabled
-    val isFirstExerciseKickoff = (playlistIndex == 0 && currentSetNumber == 1)
-    // Full "READY TO GO!" ring ONLY on session kickoff; subsequent exercises/sets already had Rest countdown!
-    val initialLeadInMs = if (isFirstExerciseKickoff) 8_000L else 1_400L
-    val liveGuide = remember(activeVar.animationType) { resolveLiveCoachGuide(activeVar.animationType) }
+    val totalTargetCount = activeVar.targetRepsCount.coerceAtLeast(1)
 
-    var pacerPlaying by remember(activeVar.name, currentSetNumber) { mutableStateOf(true) }
-    var rhythmMode by rememberSaveable { mutableStateOf(RepRhythmMode.NATURAL) }
-    var prepRemainingMs by remember(activeVar.name, currentSetNumber) { mutableLongStateOf(initialLeadInMs) }
-    var elapsedMillis by remember(activeVar.name, currentSetNumber) { mutableLongStateOf(0L) }
-    var activeDisplayRep by remember(activeVar.name, currentSetNumber) { mutableIntStateOf(1) }
-    var coachLiveBanner by remember(activeVar.name, currentSetNumber) {
+    // Reserve automatic prep & countdown timers strictly for timed holds/intervals (isTimedSeconds == true).
+    // Rep-based sets open directly on the Effort Logger with zero auto-counting and zero auto-finish.
+    val shouldRunGuidedPreview = activeVar.isTimedSeconds && (showExercisePreview || showInitialKickoff)
+    val initialLeadInMs = if (shouldRunGuidedPreview) prepTimerSeconds.coerceIn(4, 15) * 1_000L else 0L
+    val liveGuide = remember(activeVar.animationType, activeVar.name) {
+        resolveLiveCoachGuide(activeVar.animationType, activeVar.name)
+    }
+    val conciseFormCue = remember(activeVar.singleFormTip, liveGuide.spokenFormBreathingTip) {
+        activeVar.singleFormTip.ifBlank { liveGuide.spokenFormBreathingTip }
+    }
+
+    var isCurrentGifReady by remember(activeVar.name, previewNonce, forceWaitForMediaInTest) {
         mutableStateOf(
-            if (isFirstExerciseKickoff) liveGuide.phaseOneCue
-            else "Get set — ${liveGuide.phaseOneCue}"
+            if (forceWaitForMediaInTest) {
+                false
+            } else {
+                com.example.data.media.ExerciseMediaRepository.isRobolectricRuntime()
+            }
         )
+    }
+
+    // 4-second safety timeout: if offline or on slow mobile data, automatically unlock so the workout never hangs
+    LaunchedEffect(activeVar.name, previewNonce, isCurrentGifReady) {
+        if (!isCurrentGifReady) {
+            delay(4_000L)
+            isCurrentGifReady = true
+        }
+    }
+
+    var pacerPlaying by remember(activeVar.name, currentSetNumber, previewNonce, activeVar.isTimedSeconds) {
+        mutableStateOf(true)
+    }
+    var prepRemainingMs by remember(activeVar.name, currentSetNumber, previewNonce, activeVar.isTimedSeconds) {
+        mutableLongStateOf(initialLeadInMs)
+    }
+    var elapsedMillis by remember(activeVar.name, currentSetNumber, previewNonce, activeVar.isTimedSeconds) {
+        mutableLongStateOf(0L)
+    }
+    var editedReps by rememberSaveable(activeVar.name, currentSetNumber, previewNonce, totalTargetCount) {
+        mutableIntStateOf(totalTargetCount)
+    }
+    var coachLiveBanner by remember(activeVar.name, currentSetNumber, previewNonce, activeVar.isTimedSeconds) {
+        mutableStateOf(conciseFormCue)
     }
     var showFormInfoDialog by remember { mutableStateOf(false) }
     var openCoachInZeroToHero by remember { mutableStateOf(false) }
 
-    val baseRepDurationMs = experienceLevel.repDurationMsFor(
-        animationType = activeVar.animationType,
-        isBodyweight = activeVar.isBodyweight
-    )
-    val repDurationMs = (baseRepDurationMs * rhythmMode.multiplier).roundToInt().toLong().coerceAtLeast(1000L)
-    val totalTargetCount = activeVar.targetRepsCount.coerceAtLeast(1)
+    var lastPrepSec by remember(activeVar.name, currentSetNumber, previewNonce) { mutableIntStateOf(-1) }
+    var hasAnnouncedStart by remember(activeVar.name, currentSetNumber, previewNonce) { mutableStateOf(false) }
+    var hasSpokenTimedBreathingTip by remember(activeVar.name, currentSetNumber, previewNonce) { mutableStateOf(false) }
+    var lastTimedMilestoneSec by remember(activeVar.name, currentSetNumber, previewNonce) { mutableIntStateOf(-1) }
+    var hasSpokenInitialLeadIn by remember(activeVar.name, currentSetNumber, previewNonce) { mutableStateOf(false) }
 
-    LaunchedEffect(activeVar.name, currentSetNumber, pacerPlaying, repDurationMs) {
-        if (isFirstExerciseKickoff && prepRemainingMs >= initialLeadInMs - 80L && elapsedMillis == 0L && voiceEnabled) {
+    val isActivelyRunning = pacerPlaying && !isExternallyPaused && !showFormInfoDialog
+
+    LaunchedEffect(
+        activeVar.name,
+        currentSetNumber,
+        previewNonce,
+        activeVar.isTimedSeconds,
+        isActivelyRunning,
+        isCurrentGifReady
+    ) {
+        if (!isCurrentGifReady) {
+            coachLiveBanner = "Preparing movement..."
+            return@LaunchedEffect
+        }
+
+        if (!activeVar.isTimedSeconds) {
+            // STRICT RULE: Rep-based exercises NEVER auto-count reps and NEVER auto-complete sets.
+            if (!hasAnnouncedStart && !isExternallyPaused && !showFormInfoDialog) {
+                hasAnnouncedStart = true
+                coachLiveBanner = conciseFormCue
+                onKickoffCompleted()
+                if (voiceEnabled) {
+                    TacticalAudioHaptics.triggerSetStartVoice(
+                        context = context,
+                        setNumber = currentSetNumber,
+                        exerciseName = activeVar.name,
+                        isTimed = false,
+                        targetCount = totalTargetCount
+                    )
+                }
+            }
+            return@LaunchedEffect
+        }
+
+        if (!isActivelyRunning) return@LaunchedEffect
+
+        if (shouldRunGuidedPreview && !hasSpokenInitialLeadIn && prepRemainingMs >= initialLeadInMs - 80L && elapsedMillis == 0L && voiceEnabled) {
+            hasSpokenInitialLeadIn = true
             TacticalAudioHaptics.triggerGetReadyLeadInVoice(
                 context = context,
                 setNumber = currentSetNumber,
                 exerciseName = activeVar.name,
-                isTimed = activeVar.isTimedSeconds,
+                isTimed = true,
                 targetCount = totalTargetCount,
                 experience = experienceLevel,
                 setupTip = liveGuide.phaseOneCue,
-                isFirstInSession = true
+                isFirstInSession = playlistIndex == 0 && currentSetNumber == 1
             )
         }
 
-        var lastPrepSec = -1
-        var hasAnnouncedStart = false
-        var hasSpokenTimedBreathingTip = false
-        var lastStartedRep = 0
-        var lastTurnaroundRep = 0
-        var lastTimedMilestoneSec = -1
-
-        while (pacerPlaying) {
+        var lastTickRealtimeMs = android.os.SystemClock.elapsedRealtime()
+        while (isActivelyRunning && activeVar.isTimedSeconds) {
             delay(50L)
+            val nowRealtimeMs = android.os.SystemClock.elapsedRealtime()
+            val deltaMs = (nowRealtimeMs - lastTickRealtimeMs).coerceIn(10L, 2_000L)
+            lastTickRealtimeMs = nowRealtimeMs
 
-            // Prep Lead-In: Full READY TO GO! on Exercise 1, or quick 1.4s posture beat after Rest
             if (prepRemainingMs > 0L) {
-                prepRemainingMs = (prepRemainingMs - 50L).coerceAtLeast(0L)
-                if (isFirstExerciseKickoff) {
-                    val prepSec = ((prepRemainingMs + 999L) / 1000L).toInt()
-                    if (prepSec != lastPrepSec && prepSec > 0) {
-                        lastPrepSec = prepSec
-                        if (prepSec <= 3) {
-                            coachLiveBanner = "Starting in $prepSec..."
-                            TacticalAudioHaptics.triggerCountdownTick(context)
-                            if (voiceEnabled) {
-                                TacticalAudioHaptics.triggerCountdownVoice(context, prepSec)
-                            }
-                        } else {
-                            coachLiveBanner = liveGuide.phaseOneCue
+                prepRemainingMs = (prepRemainingMs - deltaMs).coerceAtLeast(0L)
+                val prepSec = ((prepRemainingMs + 999L) / 1000L).toInt()
+                if (prepSec != lastPrepSec && prepSec > 0) {
+                    lastPrepSec = prepSec
+                    if (prepSec <= 3) {
+                        coachLiveBanner = "Starting in $prepSec..."
+                        TacticalAudioHaptics.triggerCountdownTick(context)
+                        if (voiceEnabled) {
+                            TacticalAudioHaptics.triggerCountdownVoice(context, prepSec)
                         }
+                    } else {
+                        coachLiveBanner = conciseFormCue
                     }
+                }
+                if (prepRemainingMs == 0L) {
+                    onKickoffCompleted()
                 }
                 continue
             }
 
-            // Kickoff cue the instant active exercise begins
             if (!hasAnnouncedStart) {
                 hasAnnouncedStart = true
                 TacticalAudioHaptics.triggerRepBeatPulse(context)
-                coachLiveBanner = liveGuide.spokenFormBreathingTip
+                coachLiveBanner = conciseFormCue
                 if (voiceEnabled && elapsedMillis == 0L) {
                     TacticalAudioHaptics.triggerActiveExerciseKickoffVoice(
                         context = context,
                         exerciseName = activeVar.name,
-                        isTimed = activeVar.isTimedSeconds,
+                        isTimed = true,
                         targetCount = totalTargetCount
                     )
                 }
             }
 
-            // Live Synchronized Human Coach Execution
-            if (activeVar.isTimedSeconds) {
-                val totalMs = totalTargetCount * 1000L
-                elapsedMillis += 50L
-                val remMs = (totalMs - elapsedMillis).coerceAtLeast(0L)
-                val remSec = ((remMs + 999L) / 1000L).toInt()
+            val totalMs = totalTargetCount * 1000L
+            elapsedMillis = (elapsedMillis + deltaMs).coerceAtMost(totalMs)
+            val remMs = (totalMs - elapsedMillis).coerceAtLeast(0L)
+            val remSec = ((remMs + 999L) / 1000L).toInt()
 
-                // ~5s into timed exercise: natural trainer breathing & technique coaching cue
-                if (!hasSpokenTimedBreathingTip && elapsedMillis >= 4800L && remSec >= 8) {
-                    hasSpokenTimedBreathingTip = true
-                    coachLiveBanner = liveGuide.spokenFormBreathingTip
-                    if (voiceEnabled) {
-                        TacticalAudioHaptics.triggerLiveFormAndBreathingVoice(
-                            context = context,
-                            spokenTip = liveGuide.spokenFormBreathingTip
-                        )
+            if (!hasSpokenTimedBreathingTip && elapsedMillis >= 4800L && remSec >= 8) {
+                hasSpokenTimedBreathingTip = true
+                coachLiveBanner = liveGuide.spokenFormBreathingTip
+                if (voiceEnabled) {
+                    TacticalAudioHaptics.triggerLiveFormAndBreathingVoice(
+                        context = context,
+                        spokenTip = liveGuide.spokenFormBreathingTip
+                    )
+                }
+            }
+
+            if (remSec != lastTimedMilestoneSec) {
+                lastTimedMilestoneSec = remSec
+                val halfSec = totalTargetCount / 2
+                when {
+                    totalTargetCount >= 24 && remSec == halfSec ->
+                        coachLiveBanner = "Halfway there — keep steady breathing!"
+                    remSec == 10 && totalTargetCount >= 18 ->
+                        coachLiveBanner = "10 seconds left — hold strong!"
+                    remSec in 1..3 -> {
+                        coachLiveBanner = "Final $remSec..."
+                        TacticalAudioHaptics.triggerCountdownTick(context)
                     }
                 }
-
-                if (remSec != lastTimedMilestoneSec) {
-                    lastTimedMilestoneSec = remSec
-                    val halfSec = totalTargetCount / 2
-                    when {
-                        totalTargetCount >= 24 && remSec == halfSec ->
-                            coachLiveBanner = "Halfway there — keep that rhythm!"
-                        remSec == 10 && totalTargetCount >= 18 ->
-                            coachLiveBanner = "10 seconds left — stay right with me!"
-                        remSec in 1..3 -> {
-                            coachLiveBanner = "Final $remSec..."
-                            TacticalAudioHaptics.triggerCountdownTick(context)
-                        }
-                    }
-                    if (voiceEnabled) {
-                        TacticalAudioHaptics.triggerGuidedTimedMilestoneVoice(
-                            context = context,
-                            remainingSec = remSec,
-                            totalSec = totalTargetCount
-                        )
-                    }
+                if (voiceEnabled) {
+                    TacticalAudioHaptics.triggerGuidedTimedMilestoneVoice(
+                        context = context,
+                        remainingSec = remSec,
+                        totalSec = totalTargetCount
+                    )
                 }
+            }
 
-                if (remMs <= 0L) {
-                    coachLiveBanner = "Well done! Entering rest..."
-                    pacerPlaying = false
-                    onCompleteSet()
-                    break
-                }
-            } else {
-                val currentRep = ((elapsedMillis / repDurationMs).toInt() + 1).coerceIn(1, totalTargetCount)
-                val repFraction = ((elapsedMillis % repDurationMs).toFloat() / repDurationMs.toFloat()).coerceIn(0f, 1f)
-                activeDisplayRep = currentRep
-                val halfway = (totalTargetCount / 2).coerceAtLeast(4)
-
-                // Start of Rep (0.00): Tactile beat + clear Phase 1 coaching subtitle
-                if (currentRep != lastStartedRep) {
-                    lastStartedRep = currentRep
-                    if (currentRep > 1) {
-                        TacticalAudioHaptics.triggerRepBeatPulse(context)
-                    }
-
-                    coachLiveBanner = when {
-                        currentRep == totalTargetCount -> "Final rep — ${liveGuide.phaseOneCoachDialogue}"
-                        totalTargetCount >= 6 && currentRep == halfway -> "Halfway — ${liveGuide.phaseOneCoachDialogue}"
-                        else -> liveGuide.phaseOneCoachDialogue
-                    }
-                }
-
-                // Mid-Rep Peak/Drive (~0.48): Tactile tick + Spoken Rep Count on EVERY rep from 1..N!
-                if (repFraction >= 0.48f && lastTurnaroundRep != currentRep && elapsedMillis < totalTargetCount * repDurationMs) {
-                    lastTurnaroundRep = currentRep
-                    TacticalAudioHaptics.triggerTurnaroundPulse(context)
-
-                    coachLiveBanner = when {
-                        currentRep == totalTargetCount -> "${liveGuide.phaseTwoCoachDialogue} Strong finish!"
-                        totalTargetCount >= 6 && currentRep == halfway -> "${liveGuide.phaseTwoCoachDialogue} Halfway!"
-                        else -> liveGuide.phaseTwoCoachDialogue
-                    }
-
-                    if (voiceEnabled) {
-                        TacticalAudioHaptics.triggerGuidedRepCountVoice(
-                            context = context,
-                            repNumber = currentRep,
-                            totalReps = totalTargetCount,
-                            driveCue = liveGuide.shortDriveVoiceCue
-                        )
-                    }
-                }
-
-                elapsedMillis += 50L
-
-                if (elapsedMillis >= (totalTargetCount * repDurationMs) + 550L) {
-                    coachLiveBanner = "Set complete! Great work."
-                    pacerPlaying = false
-                    onCompleteSet()
-                    break
-                }
+            if (remMs <= 0L) {
+                coachLiveBanner = "Interval complete! Entering rest..."
+                pacerPlaying = false
+                onCompleteSet(totalTargetCount, if (activeVar.isBodyweight) 0f else prescribedWeightKg)
+                break
             }
         }
     }
 
-    val isPrepPhase = prepRemainingMs > 0L
-    val showFullReadyToGoScreen = isPrepPhase && isFirstExerciseKickoff
-
-    val cycleProgress: Float = when {
-        isPrepPhase -> 0f
-        activeVar.isTimedSeconds && activeVar.animationType == ExerciseAnimationType.JUMPING_JACKS ->
-            ((elapsedMillis % 1050L).toFloat() / 1050f).coerceIn(0f, 1f)
-        activeVar.isTimedSeconds && liveGuide.isHoldMove ->
-            ((elapsedMillis % 3200L).toFloat() / 3200f).coerceIn(0f, 1f)
-        else ->
-            ((elapsedMillis % repDurationMs).toFloat() / repDurationMs.toFloat()).coerceIn(0f, 1f)
-    }
+    val isPrepPhase = activeVar.isTimedSeconds && prepRemainingMs > 0L
+    val showFullReadyToGoScreen = isPrepPhase
 
     val timedRemainingSec = ((totalTargetCount * 1000L - elapsedMillis + 999L) / 1000L).toInt().coerceAtLeast(0)
     val prepSecDisplay = ((prepRemainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-    val prepRingFraction = (prepRemainingMs.toFloat() / initialLeadInMs.toFloat()).coerceIn(0f, 1f)
-
-    val activeMainCounterText = if (activeVar.isTimedSeconds) {
-        String.format("%02d:%02d", timedRemainingSec / 60, timedRemainingSec % 60)
+    val prepRingFraction = if (initialLeadInMs > 0L) {
+        (prepRemainingMs.toFloat() / initialLeadInMs.toFloat()).coerceIn(0f, 1f)
     } else {
-        "$activeDisplayRep / $totalTargetCount"
+        0f
     }
 
+    val activeTimedClockText = String.format(java.util.Locale.US, "%02d:%02d", timedRemainingSec / 60, timedRemainingSec % 60)
+
     val setProgressFraction = when {
-        isPrepPhase -> 0f
-        activeVar.isTimedSeconds -> (elapsedMillis.toFloat() / (totalTargetCount * 1000f)).coerceIn(0f, 1f)
-        else -> (elapsedMillis.toFloat() / (totalTargetCount * repDurationMs).toFloat()).coerceIn(0f, 1f)
+        !activeVar.isTimedSeconds || isPrepPhase -> 0f
+        else -> (elapsedMillis.toFloat() / (totalTargetCount * 1000f)).coerceIn(0f, 1f)
     }
 
     val exactLoadText = if (activeVar.isBodyweight || prescribedWeightKg <= 0f) {
         "Bodyweight"
-    } else if (prescribedWeightKg % 1f == 0f) {
-        "${prescribedWeightKg.roundToInt()} kg"
+    } else if (useMetricUnits) {
+        ProgressiveLoadEngine.formatStepperWeightKg(prescribedWeightKg)
     } else {
-        "${"%.1f".format(prescribedWeightKg)} kg"
+        WorkoutPerformanceEngine.formatWeightValue(prescribedWeightKg, false)
     }
 
-    val livePhaseChipText = when {
-        isPrepPhase -> "GET SET"
-        !pacerPlaying -> "PAUSED"
-        activeVar.isTimedSeconds -> if ((timedRemainingSec / 3) % 2 == 0) liveGuide.phaseOneCommand else liveGuide.phaseTwoCommand
-        cycleProgress < 0.48f -> liveGuide.phaseOneCommand
-        else -> liveGuide.phaseTwoCommand
+    // Coach Memory Pill text ("Last time: 37.5 kg × 10" or "Last time: 83 lb × 10") read from persisted exerciseLastLogs
+    val coachMemoryPillText = remember(previousExerciseLog, activeVar.isBodyweight, activeVar.isTimedSeconds, lastVsTodayBadge, useMetricUnits) {
+        when {
+            previousExerciseLog != null && !activeVar.isBodyweight && previousExerciseLog.loadKg > 0f -> {
+                val formattedLoad = if (useMetricUnits) {
+                    "${"%.1f".format(java.util.Locale.US, previousExerciseLog.loadKg)} kg"
+                } else {
+                    WorkoutPerformanceEngine.formatWeightValue(previousExerciseLog.loadKg, false)
+                }
+                if (previousExerciseLog.isTimedSeconds) {
+                    "Last time: $formattedLoad × ${previousExerciseLog.repsOrSeconds}s"
+                } else {
+                    "Last time: $formattedLoad × ${previousExerciseLog.repsOrSeconds}"
+                }
+            }
+            previousExerciseLog != null -> {
+                val unit = if (previousExerciseLog.isTimedSeconds) "s" else " reps"
+                "Last time: ${previousExerciseLog.repsOrSeconds}$unit"
+            }
+            lastVsTodayBadge.isNotBlank() -> lastVsTodayBadge
+            else -> ""
+        }
     }
 
-    // Clean, Breathable Phase Palette (NO dark horizontal bars or rainbow 9-segment strips!)
+    val isDark = IsApexDarkTheme
     val phasePrimaryAccent = when (stageType) {
-        SessionStageType.PRE_WARMUP -> Color(0xFFEA580C)    // Warm Sunrise Coral-Amber
-        SessionStageType.MAIN_WORKOUT -> Color(0xFF1D63ED)  // Crisp Athletic Royal Blue
-        SessionStageType.POST_STRETCH -> Color(0xFF0D9488)  // Calm Recovery Teal
-    }
-    val phaseTrackAccent = when (stageType) {
-        SessionStageType.PRE_WARMUP -> Color(0xFFFB923C)
-        SessionStageType.MAIN_WORKOUT -> Color(0xFF3E7BF6)
-        SessionStageType.POST_STRETCH -> Color(0xFF14B8A6)
+        SessionStageType.PRE_WARMUP -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+        SessionStageType.MAIN_WORKOUT -> PrimaryActionBlue
+        SessionStageType.POST_STRETCH -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     }
     val phaseTopPillBg = when (stageType) {
-        SessionStageType.PRE_WARMUP -> Color(0xFFFFF7ED)
-        SessionStageType.MAIN_WORKOUT -> Color(0xFFEFF6FF)
-        SessionStageType.POST_STRETCH -> Color(0xFFF0FDFA)
+        SessionStageType.PRE_WARMUP -> if (isDark) Color(0xFF2E1B0E) else Color(0xFFFFF7ED)
+        SessionStageType.MAIN_WORKOUT -> NeutralToggleTrack
+        SessionStageType.POST_STRETCH -> if (isDark) Color(0xFF0E2A2A) else Color(0xFFF0FDFA)
     }
     val phaseTopPillText = when (stageType) {
-        SessionStageType.PRE_WARMUP -> Color(0xFFC2410C)
-        SessionStageType.MAIN_WORKOUT -> Color(0xFF1D4ED8)
-        SessionStageType.POST_STRETCH -> Color(0xFF0F766E)
+        SessionStageType.PRE_WARMUP -> if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C)
+        SessionStageType.MAIN_WORKOUT -> ExerciseTitleDark
+        SessionStageType.POST_STRETCH -> if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
     }
     val phaseHeaderTint = when (stageType) {
-        SessionStageType.PRE_WARMUP -> Color(0xFFFFF7ED)
+        SessionStageType.PRE_WARMUP -> if (isDark) Color(0xFF1E140D) else Color(0xFFFFF7ED)
         SessionStageType.MAIN_WORKOUT -> PureWhiteCard
-        SessionStageType.POST_STRETCH -> Color(0xFFF0FDFA)
+        SessionStageType.POST_STRETCH -> if (isDark) Color(0xFF0D1D1E) else Color(0xFFF0FDFA)
     }
     val readyHeadlineText = when (stageType) {
         SessionStageType.PRE_WARMUP -> "WARM-UP PREP"
         SessionStageType.MAIN_WORKOUT -> "READY TO GO!"
         SessionStageType.POST_STRETCH -> "COOL-DOWN STRETCH"
     }
-    val weightStepDeltaKg = ProgressiveLoadEngine.weightStepDeltaKg(prescribedWeightKg)
-    val weightStepText = if (weightStepDeltaKg % 1f == 0f) "${weightStepDeltaKg.roundToInt()}kg" else "${"%.1f".format(weightStepDeltaKg)}kg"
+    val weightStepDeltaKg = if (useMetricUnits) ProgressiveLoadEngine.GYM_EFFORT_STEP_KG else 2.26796f
+    val weightStepMinusLabel = if (useMetricUnits) "-2.5 kg" else "-5 lb"
+    val weightStepPlusLabel = if (useMetricUnits) "+2.5 kg" else "+5 lb"
 
     if (showFormInfoDialog) {
         ExerciseMasteryCoachDialog(
@@ -2727,19 +4068,22 @@ private fun ActiveSetScreenView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureWhiteCard)
+            .background(HomeBackground)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .testTag("screen_active_set")
     ) {
         // =====================================================================
-        // TOP HALF (~52%): CLEAN PURE-WHITE STUDIO STAGE + FLOATING PHASE PILL
+        // TOP HALF (~50%): LOOPING EXERCISE GIF STAGE + FLOATING PHASE CONTROLS
         // =====================================================================
+        var exerciseFeedbackVote by remember(activeVar.name) { mutableIntStateOf(0) }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.52f)
-                .background(PureWhiteCard)
+                .weight(0.50f)
+                .background(HomeBackground)
         ) {
-            // Subtle top-edge phase atmosphere for Warm-Up & Cool-Down that melts into pure #FFFFFF before the figure
             if (stageType != SessionStageType.MAIN_WORKOUT) {
                 Box(
                     modifier = Modifier
@@ -2748,30 +4092,52 @@ private fun ActiveSetScreenView(
                         .align(Alignment.TopCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(phaseHeaderTint, PureWhiteCard)
+                                colors = listOf(phaseHeaderTint, HomeBackground)
                             )
                         )
                 )
             }
 
-            HeroMovementAnimationContainer(
-                animationType = activeVar.animationType,
-                targetMuscle = activeVar.primaryMuscle,
-                singleFormTip = activeVar.singleFormTip,
+            ExerciseGifStage(
                 exerciseName = activeVar.name,
-                startPosition = activeVar.startPosition,
-                finishPosition = activeVar.finishPosition,
-                externalCycleProgress = cycleProgress,
-                isPrepPhase = isPrepPhase,
-                isPaused = !pacerPlaying,
-                setProgressFraction = setProgressFraction,
+                animationType = activeVar.animationType,
+                primaryMuscle = activeVar.primaryMuscle,
+                equipmentHint = if (activeVar.isBodyweight) {
+                    "Home Bodyweight ${activeVar.modality}"
+                } else {
+                    "Gym ${activeVar.modality}"
+                },
+                cornerRadius = 16.dp,
+                innerPadding = 12.dp,
+                simulateLoadingInTest = forceWaitForMediaInTest && !isCurrentGifReady,
+                onMediaReady = { ready ->
+                    if (ready) isCurrentGifReady = true
+                },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 52.dp, bottom = 6.dp)
+                    .padding(top = 56.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)
                     .testTag("visual_movement_container")
             )
 
-            // Clean Top Controls + Phase Identity Pill (Zero dark horizontal bar!)
+            if (!isCurrentGifReady) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xF20F172A),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp)
+                        .testTag("badge_preparing_movement")
+                ) {
+                    Text(
+                        text = "Preparing movement...",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2789,6 +4155,8 @@ private fun ActiveSetScreenView(
                         onClick = onNavigateBack,
                         modifier = Modifier
                             .size(48.dp)
+                            .background(PureWhiteCard.copy(alpha = 0.94f), CircleShape)
+                            .border(1.dp, CardBorderLight, CircleShape)
                             .testTag("btn_back_to_dashboard")
                     ) {
                         Icon(
@@ -2806,101 +4174,216 @@ private fun ActiveSetScreenView(
                     ) {
                         Text(
                             text = stageBadgeLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = phaseTopPillText,
-                            letterSpacing = 0.3.sp,
+                            letterSpacing = 0.2.sp,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
-                    }
-
-                    if (showSkipWarmupButton) {
-                        Surface(
-                            onClick = onSkipWarmupToMain,
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color(0xFFF1F5F9),
-                            modifier = Modifier.testTag("btn_skip_warmup_active")
-                        ) {
-                            Text(
-                                text = "Skip →",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ExerciseTitleDark,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    CompactMusicPill(
-                        audioCoachMode = audioCoachMode,
-                        onSelectAudioCoachMode = onSelectAudioCoachMode
-                    )
-
-                    IconButton(
-                        onClick = onToggleSound,
+                    Surface(
+                        onClick = {
+                            openCoachInZeroToHero = false
+                            showFormInfoDialog = true
+                        },
+                        shape = CircleShape,
+                        color = SoftPillSurface,
                         modifier = Modifier
                             .size(48.dp)
-                            .testTag("btn_sound_toggle")
+                            .testTag("btn_open_video_guide")
                     ) {
-                        Icon(
-                            imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = if (soundEnabled) "Mute Audio" else "Enable Audio",
-                            tint = if (soundEnabled) ExerciseTitleDark else TextSecondarySlate,
-                            modifier = Modifier.size(21.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Videocam,
+                                contentDescription = "Exercise Form & Demo",
+                                tint = ExerciseTitleDark,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenMusicSheet,
+                        shape = CircleShape,
+                        color = if (audioCoachMode.musicEnabled) ExerciseTitleDark else SoftPillSurface,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("btn_open_music_sheet")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = "Workout Music & Queue",
+                                tint = if (audioCoachMode.musicEnabled) OnInvertedInk else TextSecondarySlate,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenWorkoutSettings,
+                        shape = CircleShape,
+                        color = SoftPillSurface,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("btn_open_workout_settings")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Workout Settings",
+                                tint = ExerciseTitleDark,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
 
                     if (canSwapVariant) {
-                        IconButton(
+                        Surface(
                             onClick = onSwapVariant,
+                            shape = CircleShape,
+                            color = SoftPillSurface,
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("btn_swap_variant")
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.SwapHoriz,
-                                contentDescription = "Switch Exercise",
-                                tint = ExerciseTitleDark,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = "Replace Exercise",
+                                    tint = ExerciseTitleDark,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Floating "Can't do it? 0→Hero" Rescue Pill at bottom-right of studio stage (zero vertical squeeze on transport bar!)
+            if (showSkipWarmupButton) {
+                Surface(
+                    onClick = onSkipWarmupToMain,
+                    shape = RoundedCornerShape(999.dp),
+                    color = SoftSurfaceTint,
+                    border = BorderStroke(1.dp, CardBorderLight),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 14.dp, top = 60.dp)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("btn_skip_warmup_active")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Skip Warm-Up →",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExerciseTitleDark
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = {
+                        exerciseFeedbackVote = if (exerciseFeedbackVote == 1) 0 else 1
+                    },
+                    shape = CircleShape,
+                    color = if (exerciseFeedbackVote == 1) EmeraldSuccessLight else InnerFrameSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (exerciseFeedbackVote == 1) EmeraldSuccess.copy(alpha = 0.6f) else CardBorderLight
+                    ),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("btn_active_thumb_up")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.ThumbUp,
+                            contentDescription = "Like exercise",
+                            tint = if (exerciseFeedbackVote == 1) EmeraldSuccess else TextSecondarySlate,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Surface(
+                    onClick = {
+                        exerciseFeedbackVote = -1
+                        if (canSwapVariant) {
+                            onSwapVariant()
+                        } else {
+                            openCoachInZeroToHero = true
+                            showFormInfoDialog = true
+                        }
+                    },
+                    shape = CircleShape,
+                    color = if (exerciseFeedbackVote == -1) HazardCrimsonDim else InnerFrameSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (exerciseFeedbackVote == -1) Color(0xFFEF4444).copy(alpha = 0.6f) else CardBorderLight
+                    ),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("btn_active_thumb_down")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.ThumbDown,
+                            contentDescription = "Dislike or swap exercise",
+                            tint = if (exerciseFeedbackVote == -1) Color(0xFFEF4444) else TextSecondarySlate,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
             Surface(
                 onClick = {
                     openCoachInZeroToHero = true
                     showFormInfoDialog = true
                 },
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xFFFFF7ED),
-                border = BorderStroke(1.dp, Color(0xFFFED7AA)),
-                shadowElevation = 2.dp,
+                color = SoftSurfaceTint,
+                border = BorderStroke(1.dp, CardBorderLight),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 14.dp, bottom = 6.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("btn_cant_do_zero_to_hero")
             ) {
-                Text(
-                    text = "Can't do it? 0→Hero →",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF9A3412),
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Easier option →",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ExerciseTitleDark
+                    )
+                }
             }
         }
 
         // =====================================================================
-        // PHASE-SCOPED SINGLE-COLOR PROGRESS BAR (Shows ONLY current phase moves!)
+        // NON-CLICKABLE PHASE PROGRESS BAR (Pure visual indicator — no sub-48dp tap hazard)
         // =====================================================================
         val safeStageCount = stageTotalCount.coerceAtLeast(1)
         Row(
@@ -2913,44 +4396,41 @@ private fun ActiveSetScreenView(
         ) {
             for (localIdx in 0 until safeStageCount) {
                 val isDoneOrCurrent = localIdx <= stageLocalIndex
-                val targetGlobalIdx = (phaseStartPlaylistIndex + localIdx).coerceIn(0, (totalPlaylistItems - 1).coerceAtLeast(0))
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(14.dp)
-                        .clickable { onSelectPlaylistIndex(targetGlobalIdx) }
-                        .padding(vertical = 5.dp)
+                        .height(6.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(
-                            if (isDoneOrCurrent) phasePrimaryAccent else phasePrimaryAccent.copy(alpha = 0.16f)
+                            if (isDoneOrCurrent) ExerciseTitleDark else NeutralToggleTrack
                         )
                 )
             }
         }
 
         // =====================================================================
-        // BOTTOM HALF (~48%): CLEAN PURE-WHITE GUIDED CONTROL DECK
+        // BOTTOM HALF (~50%): EFFORT LOGGER (REP SETS) OR TIMED COUNTDOWN DECK
         // =====================================================================
         if (showFullReadyToGoScreen) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.48f)
+                    .weight(0.50f)
                     .background(PureWhiteCard)
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = readyHeadlineText,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = phasePrimaryAccent,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.4.sp,
                         textAlign = TextAlign.Center
                     )
 
@@ -2982,13 +4462,13 @@ private fun ActiveSetScreenView(
                                 imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                                 contentDescription = "Exercise Instructions",
                                 tint = TextSecondarySlate,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     Text(
-                        text = coachLiveBanner,
+                        text = "${activeVar.setsAndRepsLabel}  •  $exactLoadText",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = TextSecondarySlate,
@@ -2999,123 +4479,156 @@ private fun ActiveSetScreenView(
                     )
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(112.dp)
+                    IconButton(
+                        onClick = {
+                            if (playlistIndex > 0) onSelectPlaylistIndex(playlistIndex - 1)
+                        },
+                        enabled = playlistIndex > 0,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .testTag("btn_prev_exercise")
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                            val strokePx = 7.dp.toPx()
-                            drawArc(
-                                color = phasePrimaryAccent.copy(alpha = 0.16f),
-                                startAngle = -90f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            )
-                            drawArc(
-                                color = phasePrimaryAccent,
-                                startAngle = -90f,
-                                sweepAngle = 360f * prepRingFraction,
-                                useCenter = false,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            )
-                        }
-                        Text(
-                            text = "$prepSecDisplay",
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.Black,
-                            color = ExerciseTitleDark,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            modifier = Modifier.testTag("txt_live_rep_or_timer_counter")
+                        Icon(
+                            imageVector = Icons.Default.SkipPrevious,
+                            contentDescription = "Previous Exercise",
+                            tint = if (playlistIndex > 0) TextSecondarySlate else TextMutedSlate.copy(alpha = 0.45f),
+                            modifier = Modifier.size(28.dp)
                         )
                     }
 
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(110.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    TacticalAudioHaptics.stopActiveSessionAudio()
+                                    prepRemainingMs = 0L
+                                    onKickoffCompleted()
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                                val strokePx = 6.5.dp.toPx()
+                                drawArc(
+                                    color = PrimaryActionBlue.copy(alpha = 0.16f),
+                                    startAngle = -90f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                                drawArc(
+                                    color = PrimaryActionBlue,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * prepRingFraction,
+                                    useCenter = false,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
+                            Text(
+                                text = "$prepSecDisplay",
+                                fontSize = 38.sp,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ExerciseTitleDark,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.testTag("txt_live_rep_or_timer_counter")
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                TacticalAudioHaptics.stopActiveSessionAudio()
+                                prepRemainingMs = 0L
+                                onKickoffCompleted()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_skip_preview_start_now")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = "Skip countdown and start now",
+                                tint = TextSecondarySlate,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+
                     IconButton(
-                        onClick = { prepRemainingMs = 0L },
+                        onClick = {
+                            if (playlistIndex < totalPlaylistItems - 1) {
+                                onSelectPlaylistIndex(playlistIndex + 1)
+                            } else {
+                                prepRemainingMs = 0L
+                                onKickoffCompleted()
+                            }
+                        },
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(52.dp)
+                            .size(50.dp)
+                            .testTag("btn_next_exercise")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Skip Ready Countdown",
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "Next Exercise",
                             tint = TextSecondarySlate,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
             }
         } else {
+            val activeControlsScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.48f)
+                    .weight(0.50f)
                     .background(PureWhiteCard)
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // 1. Phase-Appropriate Eyebrow + Bold Exercise Name + Coaching Cue
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(activeControlsScrollState),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                ) {
+                // 1. Set Eyebrow + Bold Exercise Title + Single Concise Form Cue + Coach Memory Pill
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val eyebrowStatusText = when (stageType) {
-                            SessionStageType.PRE_WARMUP ->
-                                "WARM-UP PREP  •  LIGHT JOINT MOBILITY"
-                            SessionStageType.POST_STRETCH ->
-                                "COOL-DOWN STRETCH  •  SLOW BREATHING"
-                            SessionStageType.MAIN_WORKOUT ->
-                                "SET $currentSetNumber OF ${activeVar.totalSets}  •  ${exactLoadText.uppercase()}"
-                        }
-
-                        Text(
-                            text = eyebrowStatusText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = phasePrimaryAccent,
-                            letterSpacing = 0.5.sp
-                        )
-
-                        if (canAdjustWeight) {
-                            Surface(
-                                onClick = { onAdjustWeightKg(-weightStepDeltaKg) },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFFF1F5F9),
-                                modifier = Modifier.testTag("btn_weight_minus_2kg")
-                            ) {
-                                Text(
-                                    text = "−$weightStepText",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ExerciseTitleDark,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            Surface(
-                                onClick = { onAdjustWeightKg(weightStepDeltaKg) },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFFF1F5F9),
-                                modifier = Modifier.testTag("btn_weight_plus_2kg")
-                            ) {
-                                Text(
-                                    text = "+$weightStepText",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ExerciseTitleDark,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
+                    val eyebrowStatusText = when (stageType) {
+                        SessionStageType.PRE_WARMUP ->
+                            "WARM-UP PREP  •  SET $currentSetNumber OF ${activeVar.totalSets}"
+                        SessionStageType.POST_STRETCH ->
+                            "COOL-DOWN STRETCH  •  SET $currentSetNumber OF ${activeVar.totalSets}"
+                        SessionStageType.MAIN_WORKOUT ->
+                            "SET $currentSetNumber OF ${activeVar.totalSets}  •  ${exactLoadText.uppercase()}"
                     }
+
+                    Text(
+                        text = eyebrowStatusText,
+                        fontSize = 12.sp,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondarySlate,
+                        letterSpacing = 0.3.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -3123,9 +4636,9 @@ private fun ActiveSetScreenView(
                     ) {
                         Text(
                             text = activeVar.name.uppercase(),
-                            fontSize = 19.sp,
-                            lineHeight = 23.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Bold,
                             color = ExerciseTitleDark,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
@@ -3151,29 +4664,384 @@ private fun ActiveSetScreenView(
                     }
 
                     Text(
-                        text = coachLiveBanner,
+                        text = if (activeVar.isTimedSeconds) coachLiveBanner else conciseFormCue,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                         color = TextSecondarySlate,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("banner_live_coach_cue")
                     )
+
+                    if (activePrBreakthrough != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = TimerAmberLight,
+                            border = BorderStroke(1.dp, TimerAmber),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .testTag("banner_active_pr_breakthrough")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "NEW PR • ${activePrBreakthrough.newBestLabel}",
+                                    fontSize = 12.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExerciseTitleDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (activePrBreakthrough.improvementTag.isNotBlank()) {
+                                    Text(
+                                        text = activePrBreakthrough.improvementTag,
+                                        fontSize = 11.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TimerAmber,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                            }
+                        }
+                    } else if (ghostTarget != null && stageType == SessionStageType.MAIN_WORKOUT) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = SoftSurfaceTint,
+                            border = BorderStroke(1.dp, CardBorderLight),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .testTag("card_ghost_target_strip")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (ghostTarget.hasHistory) "BEAT LAST (${ghostTarget.lastSummaryLabel})" else "BENCHMARK TARGET",
+                                        fontSize = 10.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextSecondarySlate,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                    Text(
+                                        text = ghostTarget.targetSummaryLabel,
+                                        fontSize = 12.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ExerciseTitleDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                                val rightBadge = ghostTarget.estimated1RmLabel ?: ghostTarget.allTimePrLabel
+                                if (!rightBadge.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = PureWhiteCard,
+                                        border = BorderStroke(1.dp, CardBorderLight)
+                                    ) {
+                                        Text(
+                                            text = rightBadge,
+                                            fontSize = 11.sp,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = PrimaryActionBlue,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else if (coachMemoryPillText.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = SoftSurfaceTint,
+                            border = BorderStroke(1.dp, CardBorderLight),
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .testTag("badge_last_vs_today")
+                        ) {
+                            Text(
+                                text = coachMemoryPillText,
+                                fontSize = 12.sp,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Medium,
+                                color = ExerciseTitleDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
-                // 2. Hero Counter (00:30 or 1 / 12)
-                Text(
-                    text = activeMainCounterText,
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.Black,
-                    color = ExerciseTitleDark,
-                    letterSpacing = (-0.5).sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.testTag("txt_live_rep_or_timer_counter")
-                )
+                // 2. Effort Logger (for Rep-Based Exercises) OR Live Countdown Clock (for Timed Holds/Intervals)
+                if (activeVar.isTimedSeconds) {
+                    Text(
+                        text = activeTimedClockText,
+                        fontSize = 50.sp,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ExerciseTitleDark,
+                        letterSpacing = (-0.5).sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.testTag("txt_live_rep_or_timer_counter")
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = InnerFrameSurface,
+                        border = BorderStroke(1.dp, CardBorderLight),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_effort_logger")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (canAdjustWeight) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        onClick = { onAdjustWeightKg(-weightStepDeltaKg) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = PureWhiteCard,
+                                        border = BorderStroke(1.dp, CardBorderLight),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .defaultMinSize(minWidth = 92.dp, minHeight = 48.dp)
+                                            .testTag("btn_weight_minus_2kg")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = weightStepMinusLabel,
+                                                fontSize = 14.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = ExerciseTitleDark,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
+                                    }
 
-                // 3. Phase-Colored Bottom Transport Bar
+                                    Text(
+                                        text = if (useMetricUnits) {
+                                            ProgressiveLoadEngine.formatStepperWeightKg(prescribedWeightKg)
+                                        } else {
+                                            WorkoutPerformanceEngine.formatWeightValue(prescribedWeightKg, false)
+                                        },
+                                        fontSize = 20.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ExerciseTitleDark,
+                                        textAlign = TextAlign.Center,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("txt_effort_weight_kg")
+                                    )
+
+                                    Surface(
+                                        onClick = { onAdjustWeightKg(weightStepDeltaKg) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = PureWhiteCard,
+                                        border = BorderStroke(1.dp, CardBorderLight),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .defaultMinSize(minWidth = 92.dp, minHeight = 48.dp)
+                                            .testTag("btn_weight_plus_2kg")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = weightStepPlusLabel,
+                                                fontSize = 14.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = ExerciseTitleDark,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
+                                    }
+                                }
+                                if (onOpenPlateCalculator != null) {
+                                    Surface(
+                                        onClick = onOpenPlateCalculator,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = PureWhiteCard,
+                                        border = BorderStroke(1.dp, CardBorderLight),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("btn_open_plate_calculator")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isPlateCalculatorProUnlocked) Icons.Default.FitnessCenter else Icons.Default.Lock,
+                                                    contentDescription = "Open Barbell Plate Calculator and Warm-Up Ramp",
+                                                    tint = if (isPlateCalculatorProUnlocked) PrimaryActionBlue else TimerAmber,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = "Plates & Warm-Up Ramp",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = ExerciseTitleDark
+                                                )
+                                                if (!isPlateCalculatorProUnlocked) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(5.dp),
+                                                        color = TimerAmberLight,
+                                                        border = BorderStroke(1.dp, TimerAmber)
+                                                    ) {
+                                                        Text(
+                                                            text = "PRO",
+                                                            fontSize = 9.sp,
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = TimerAmber,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = WorkoutPerformanceEngine.formatWeightValue(prescribedWeightKg, useMetricUnits),
+                                                fontSize = 12.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PrimaryActionBlue,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        TacticalAudioHaptics.triggerClickPulse(context)
+                                        editedReps = (editedReps - 1).coerceAtLeast(1)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = PureWhiteCard,
+                                    border = BorderStroke(1.dp, CardBorderLight),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .defaultMinSize(minWidth = 92.dp, minHeight = 48.dp)
+                                        .testTag("btn_reps_minus_1")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    ) {
+                                        Text(
+                                            text = "-1",
+                                            fontSize = 15.sp,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ExerciseTitleDark,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = "$editedReps Reps",
+                                    fontSize = if (canAdjustWeight) 20.sp else 24.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExerciseTitleDark,
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("txt_live_rep_or_timer_counter")
+                                )
+
+                                Surface(
+                                    onClick = {
+                                        TacticalAudioHaptics.triggerClickPulse(context)
+                                        editedReps = (editedReps + 1).coerceAtMost(99)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = PureWhiteCard,
+                                    border = BorderStroke(1.dp, CardBorderLight),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .defaultMinSize(minWidth = 92.dp, minHeight = 48.dp)
+                                        .testTag("btn_reps_plus_1")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    ) {
+                                        Text(
+                                            text = "+1",
+                                            fontSize = 15.sp,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ExerciseTitleDark,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+
+                // 3. Bottom Transport Bar — Always pinned at bottom so DONE SET never clips on short screens
                 val doneButtonText = when (stageType) {
                     SessionStageType.PRE_WARMUP -> stageType.doneButtonLabel
                     SessionStageType.POST_STRETCH -> stageType.doneButtonLabel
@@ -3183,12 +5051,14 @@ private fun ActiveSetScreenView(
                         "✓ DONE EXERCISE"
                     }
                 }
+                val loggedCountOnTap = if (activeVar.isTimedSeconds) totalTargetCount else editedReps
+                val loggedWeightOnTap = if (activeVar.isBodyweight) 0f else prescribedWeightKg
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
@@ -3197,61 +5067,74 @@ private fun ActiveSetScreenView(
                         },
                         enabled = playlistIndex > 0,
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(48.dp)
                             .testTag("btn_prev_exercise")
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous Exercise",
-                            tint = if (playlistIndex > 0) TextSecondarySlate else Color(0xFFCBD5E1),
-                            modifier = Modifier.size(28.dp)
+                            tint = if (playlistIndex > 0) TextSecondarySlate else TextMutedSlate.copy(alpha = 0.45f),
+                            modifier = Modifier.size(26.dp)
                         )
                     }
 
-                    Surface(
-                        onClick = { pacerPlaying = !pacerPlaying },
-                        shape = CircleShape,
-                        color = Color(0xFFF1F5F9),
-                        modifier = Modifier
-                            .size(52.dp)
-                            .testTag("btn_pause_pacer")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (pacerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (pacerPlaying) "Pause Workout" else "Resume Workout",
-                                tint = ExerciseTitleDark,
-                                modifier = Modifier.size(24.dp)
-                            )
+                    if (activeVar.isTimedSeconds) {
+                        Surface(
+                            onClick = {
+                                if (isExternallyPaused) {
+                                    onClearNotificationPause()
+                                    pacerPlaying = true
+                                } else {
+                                    pacerPlaying = !pacerPlaying
+                                }
+                            },
+                            shape = CircleShape,
+                            color = NeutralToggleTrack,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_pause_pacer")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isActivelyRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (isActivelyRunning) "Pause Interval" else "Resume Interval",
+                                    tint = ExerciseTitleDark,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(54.dp)
+                            .height(52.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(phaseTrackAccent)
-                            .clickable { onCompleteSet() }
+                            .background(PrimaryActionBlue)
+                            .clickable { onCompleteSet(loggedCountOnTap, loggedWeightOnTap) }
                             .testTag("btn_complete_set")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(setProgressFraction)
-                                .background(phasePrimaryAccent)
-                        )
+                        if (setProgressFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(setProgressFraction)
+                                    .background(RoyalBlueDark)
+                            )
+                        }
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = doneButtonText,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = PureWhiteCard,
-                                letterSpacing = 0.6.sp
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                letterSpacing = 0.4.sp
                             )
                         }
                     }
@@ -3261,7 +5144,7 @@ private fun ActiveSetScreenView(
                             if (playlistIndex < totalPlaylistItems - 1) {
                                 onSelectPlaylistIndex(playlistIndex + 1)
                             } else {
-                                onCompleteSet()
+                                onCompleteSet(loggedCountOnTap, loggedWeightOnTap)
                             }
                         },
                         modifier = Modifier
@@ -3294,6 +5177,13 @@ private fun RestingScreenView(
     upNextTitle: String,
     upNextSubtitle: String,
     upNextAnimType: ExerciseAnimationType,
+    upNextPrimaryMuscle: String = "",
+    upNextEquipmentHint: String = "",
+    currentConfiguredRestSeconds: Int = 25,
+    onChangeRestDurationSeconds: (Int) -> Unit = {},
+    onOpenNextExerciseInfo: () -> Unit = {},
+    onOpenMusicSheet: () -> Unit = {},
+    onOpenWorkoutSettings: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onToggleSound: () -> Unit,
     onExtendRest: () -> Unit,
@@ -3304,199 +5194,338 @@ private fun RestingScreenView(
     val secs = totalSec % 60L
     val formattedClock = String.format("%02d:%02d", mins, secs)
 
-    val progressFraction = if (totalRestMillis > 0L) {
-        (restRemainingMillis.toFloat() / totalRestMillis.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
+    var showInlineRestPicker by rememberSaveable { mutableStateOf(false) }
 
     val isEnteringMainWorkout = completedStageType == SessionStageType.PRE_WARMUP &&
         upcomingStageType == SessionStageType.MAIN_WORKOUT
     val isEnteringStretch = completedStageType == SessionStageType.MAIN_WORKOUT &&
         upcomingStageType == SessionStageType.POST_STRETCH
 
-    val restAccent = when (upcomingStageType) {
+    val isDark = IsApexDarkTheme
+    val restStageAccent = when (upcomingStageType) {
         SessionStageType.PRE_WARMUP -> Color(0xFFEA580C)
-        SessionStageType.MAIN_WORKOUT -> Color(0xFF1D63ED)
-        SessionStageType.POST_STRETCH -> Color(0xFF0D9488)
+        SessionStageType.MAIN_WORKOUT -> PrimaryActionBlue
+        SessionStageType.POST_STRETCH -> Color(0xFF0F766E)
     }
+    val restPanelBlue = if (isDark) Color(0xFF131B2A) else restStageAccent
+    val restButtonInk = if (isDark) Color(0xFF0B0E14) else restStageAccent
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureWhiteCard)
-            .testTag("screen_resting"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .background(restPanelBlue)
+            .testTag("screen_resting")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Minimal Borderless Top Row
-            Row(
+        // =====================================================================
+        // TOP ~46%: FULL-BLEED STUDIO STAGE OF NEXT EXERCISE
+        // =====================================================================
+        Surface(
+            color = HomeBackground,
+            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.46f)
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .statusBarsPadding()
             ) {
-                IconButton(
-                    onClick = onNavigateBack,
+                ExerciseGifStage(
+                    exerciseName = upNextTitle,
+                    animationType = upNextAnimType,
+                    primaryMuscle = upNextPrimaryMuscle.ifBlank { upNextHeading },
+                    equipmentHint = upNextEquipmentHint,
+                    cornerRadius = 16.dp,
+                    innerPadding = 12.dp,
                     modifier = Modifier
-                        .size(48.dp)
-                        .testTag("btn_back_to_active_set")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Home",
-                        tint = ExerciseTitleDark,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                        .fillMaxSize()
+                        .padding(top = 56.dp, start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
 
+                // Clean Top Bar: Back + Phase Transition Pill + Music & Settings Icons
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    CompactMusicPill(
-                        audioCoachMode = audioCoachMode,
-                        onSelectAudioCoachMode = onSelectAudioCoachMode
-                    )
-
-                    IconButton(
-                        onClick = onToggleSound,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("btn_sound_toggle_rest")
-                    ) {
-                        Icon(
-                            imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = if (soundEnabled) "Mute All" else "Enable Music & Voice",
-                            tint = if (soundEnabled) ExerciseTitleDark else TextSecondarySlate,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-            }
-
-            // Clean Soft Phase-Transition Milestone Pill (No dark harsh block)
-            if (isEnteringMainWorkout || isEnteringStretch) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isEnteringMainWorkout) Color(0xFFEFF6FF) else Color(0xFFF0FDFA),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isEnteringMainWorkout) Color(0xFFBFDBFE) else Color(0xFFCCFBF1)
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
-                        .testTag("banner_rest_phase_transition")
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(PureWhiteCard.copy(alpha = 0.94f), CircleShape)
+                            .border(1.dp, CardBorderLight, CircleShape)
+                            .testTag("btn_back_to_active_set")
                     ) {
-                        Text(
-                            text = if (isEnteringMainWorkout) {
-                                "WARM-UP COMPLETE  •  MAIN WORKOUT NEXT"
-                            } else {
-                                "MAIN WORKOUT COMPLETE  •  COOL-DOWN NEXT"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isEnteringMainWorkout) Color(0xFF1D4ED8) else Color(0xFF0F766E),
-                            letterSpacing = 0.5.sp,
-                            textAlign = TextAlign.Center
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Home",
+                            tint = ExerciseTitleDark,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Text(
-                            text = if (isEnteringMainWorkout) {
-                                "Joints are warm — moving into your working sets."
-                            } else {
-                                "Great work! Let's lengthen tight muscles and breathe."
-                            },
-                            fontSize = 12.sp,
-                            color = ExerciseTitleDark,
-                            textAlign = TextAlign.Center
-                        )
+                    }
+
+                    if (isEnteringMainWorkout || isEnteringStretch) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isEnteringMainWorkout) SoftPillSurface else EmeraldSuccessLight,
+                            modifier = Modifier.testTag("banner_rest_phase_transition")
+                        ) {
+                            Text(
+                                text = if (isEnteringMainWorkout) "MAIN WORKOUT NEXT" else "COOL-DOWN NEXT",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isEnteringMainWorkout) ExerciseTitleDark else EmeraldSuccess,
+                                letterSpacing = 0.4.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            onClick = onOpenMusicSheet,
+                            shape = CircleShape,
+                            color = if (audioCoachMode.musicEnabled) ExerciseTitleDark else SoftPillSurface,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_rest_music")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.MusicNote,
+                                    contentDescription = "Music",
+                                    tint = if (audioCoachMode.musicEnabled) OnInvertedInk else TextSecondarySlate,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = onOpenWorkoutSettings,
+                            shape = CircleShape,
+                            color = SoftPillSurface,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_rest_settings")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Workout Settings",
+                                    tint = ExerciseTitleDark,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 2. Clean Center Rest Countdown & Pill Controls
+        // =====================================================================
+        // BOTTOM ~54%: FULL-BLEED ROYAL-BLUE FOCUS REST DECK (VIDEO 2)
+        // =====================================================================
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .weight(0.54f)
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = when {
-                    isEnteringMainWorkout -> "GET READY FOR MAIN WORKOUT"
-                    isEnteringStretch -> "TRANSITION TO STRETCH"
-                    else -> "REST"
-                },
-                fontSize = if (isEnteringMainWorkout || isEnteringStretch) 16.sp else 22.sp,
-                fontWeight = FontWeight.Black,
-                color = restAccent,
-                letterSpacing = 0.9.sp,
-                textAlign = TextAlign.Center
-            )
-
-            Box(
-                contentAlignment = Alignment.Center,
+            // 1. Top "NEXT X/Y" + Exercise Name + Target Reps/Time Row
+            Column(
                 modifier = Modifier
-                    .size(162.dp)
+                    .fillMaxWidth()
+                    .testTag("card_up_next_preview"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = upNextHeading,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    letterSpacing = 0.5.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = upNextTitle.uppercase(),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        IconButton(
+                            onClick = onOpenNextExerciseInfo,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_rest_next_info")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = "Next exercise instructions",
+                                tint = Color.White.copy(alpha = 0.88f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.White.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = upNextSubtitle,
+                            fontSize = 12.sp,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. Center Huge Bold "REST" + 00:24 Countdown + "Edit Rest Time" Pill
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
                     .testTag("box_circular_timer")
             ) {
-                Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                    val strokePx = 8.dp.toPx()
-                    drawArc(
-                        color = Color(0xFFE8EEF5),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = restAccent,
-                        startAngle = -90f,
-                        sweepAngle = 360f * progressFraction,
-                        useCenter = false,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                }
+                Text(
+                    text = when {
+                        isEnteringMainWorkout -> "GET READY"
+                        isEnteringStretch -> "STRETCH NEXT"
+                        else -> "REST"
+                    },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.92f),
+                    letterSpacing = 1.2.sp
+                )
 
                 Text(
                     text = formattedClock,
-                    fontSize = 44.sp,
-                    color = ExerciseTitleDark,
-                    fontWeight = FontWeight.Black,
+                    fontSize = 60.sp,
+                    lineHeight = 64.sp,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
+
+                // Translucent "Edit Rest Time" pill (toggles quick duration chips inline!)
+                Surface(
+                    onClick = { showInlineRestPicker = !showInlineRestPicker },
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.18f),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("btn_edit_rest_time")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (showInlineRestPicker) "Hide Rest Options" else "Edit Rest Time",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                if (showInlineRestPicker) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(15, 25, 45, 60, 90).forEach { sec ->
+                            val isSelected = currentConfiguredRestSeconds == sec
+                            Surface(
+                                onClick = {
+                                    onChangeRestDurationSeconds(sec)
+                                    showInlineRestPicker = false
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.20f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "${sec}s",
+                                        fontSize = 12.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) restButtonInk else Color.White,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
+            // 3. Bottom Two Pill Controls: "+20s" (Translucent) & "Skip" (Crisp Solid White)
             Row(
-                modifier = Modifier.fillMaxWidth(0.86f),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = onExtendRest,
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFFF1F5F9),
+                    color = Color.White.copy(alpha = 0.22f),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(54.dp)
                         .testTag("btn_extend_rest_20s")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "+20s",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = ExerciseTitleDark
+                            fontSize = 16.sp,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
                 }
@@ -3505,74 +5534,21 @@ private fun RestingScreenView(
                     onClick = onSkipRest,
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = restAccent,
-                        contentColor = PureWhiteCard
+                        containerColor = Color.White,
+                        contentColor = restButtonInk
                     ),
                     modifier = Modifier
-                        .weight(1.4f)
-                        .height(50.dp)
+                        .weight(1.35f)
+                        .height(54.dp)
                         .testTag("btn_skip_rest_begin_now")
                 ) {
                     Text(
-                        text = if (isEnteringMainWorkout) "START MAIN →" else "SKIP",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = PureWhiteCard,
-                        letterSpacing = 0.6.sp
-                    )
-                }
-            }
-        }
-
-        // 3. Clean Bottom "NEXT" Exercise Preview with Live Looping Human Demonstration
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("card_up_next_preview")
-        ) {
-            HorizontalDivider(color = Color(0xFFE8EEF5), thickness = 1.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = upNextHeading,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = restAccent,
-                        letterSpacing = 0.6.sp
-                    )
-                    Text(
-                        text = upNextTitle.uppercase(),
+                        text = if (isEnteringMainWorkout) "Start Main →" else "Skip",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ExerciseTitleDark,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = upNextSubtitle,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextSecondarySlate
+                        fontWeight = FontWeight.Bold,
+                        color = restButtonInk
                     )
                 }
-
-                AnimatedWorkoutCharacter(
-                    animationType = upNextAnimType,
-                    exerciseName = upNextTitle,
-                    containerColor = Color.White,
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
             }
         }
     }
@@ -3589,10 +5565,24 @@ private fun SessionCompletedView(
     totalVolumeKg: Float,
     totalSetsCompleted: Int,
     estimatedKcalBurned: Int = 275,
+    durationMinutes: Int = 35,
+    useMetricUnits: Boolean = true,
+    coachPersona: CoachPersona = CoachPersona.KIND_COACH,
+    sessionPrEvents: List<PrBreakthroughEvent> = emptyList(),
+    autoCoachStatusNote: String = "",
+    showSmartReviewBanner: Boolean = false,
+    onRecordReviewPromptShown: () -> Unit = {},
+    isProUser: Boolean = false,
+    onOpenProUpgrade: () -> Unit = {},
     returnButtonLabel: String = "BACK TO DASHBOARD ->",
+    onSubmitEffortFeedback: (WorkoutFeedbackRating) -> String = { "" },
     onReturnHome: () -> Unit
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
+    var selectedFeedback by rememberSaveable(dayTitle) { mutableStateOf<WorkoutFeedbackRating?>(null) }
+    var coachAdaptationNote by rememberSaveable(dayTitle, autoCoachStatusNote) { mutableStateOf(autoCoachStatusNote) }
+    var reviewBannerDismissed by rememberSaveable(dayTitle) { mutableStateOf(false) }
 
     FitnessAtmosphericContainer(
         modifier = Modifier
@@ -3627,15 +5617,17 @@ private fun SessionCompletedView(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Color(0xFFFFF7ED),
-                            border = BorderStroke(1.dp, Color(0xFFFED7AA))
+                            color = TimerAmberLight,
+                            border = BorderStroke(1.dp, TimerAmber.copy(alpha = 0.55f))
                         ) {
                             Text(
-                                text = "🔥 $streakDays-DAY STREAK",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFC2410C),
-                                letterSpacing = 0.4.sp,
+                                text = "$streakDays-DAY STREAK",
+                                fontSize = 12.sp,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TimerAmber,
+                                letterSpacing = 0.3.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -3645,10 +5637,11 @@ private fun SessionCompletedView(
                         ) {
                             Text(
                                 text = challengeDayBadge ?: "WORKOUT #$workoutNumber",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.SemiBold,
                                 color = ExerciseTitleDark,
-                                letterSpacing = 0.4.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -3674,7 +5667,7 @@ private fun SessionCompletedView(
                         text = if (isQuickHomeSession) "Session Complete!" else "Workout Complete!",
                         fontSize = 23.sp,
                         color = ExerciseTitleDark,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
 
@@ -3682,9 +5675,15 @@ private fun SessionCompletedView(
                         text = dayTitle,
                         fontSize = 14.sp,
                         color = TextSecondarySlate,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
+
+                    val formattedVolume = if (totalVolumeKg > 0f) {
+                        WorkoutPerformanceEngine.formatWeightValue(totalVolumeKg, useMetricUnits)
+                    } else {
+                        null
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3703,16 +5702,163 @@ private fun SessionCompletedView(
                             modifier = Modifier.weight(1f)
                         )
                         FramedStatCapsule(
-                            label = if (isQuickHomeSession) "STATUS" else "VOLUME",
-                            value = challengeDayBadge ?: if (isQuickHomeSession) "Done ✓" else "${totalVolumeKg.roundToInt()} kg",
-                            subTag = if (isQuickHomeSession) "saved" else "lifted",
+                            label = if (isQuickHomeSession || formattedVolume == null) "STATUS" else "VOLUME",
+                            value = challengeDayBadge ?: formattedVolume ?: "Done ✓",
+                            subTag = if (isQuickHomeSession || formattedVolume == null) "saved" else "lifted",
                             modifier = Modifier.weight(1f)
                         )
+                    }
+
+                    if (sessionPrEvents.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = TimerAmberLight,
+                            border = BorderStroke(1.dp, TimerAmber),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("card_victory_pr_highlights")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "PERSONAL RECORDS BROKEN (${sessionPrEvents.size})",
+                                    fontSize = 11.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TimerAmber,
+                                    letterSpacing = 0.6.sp
+                                )
+                                sessionPrEvents.take(3).forEach { pr ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = pr.exerciseName,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ExerciseTitleDark,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "${pr.newBestLabel} (${pr.improvementTag})",
+                                            fontSize = 12.sp,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ExerciseTitleDark,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Live Per-Muscle Auto-Calibration Feedback Card
+                    HorizontalDivider(color = BorderMuted)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_post_workout_effort_feedback"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "HOW DID TODAY'S WORKOUT FEEL?",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ExerciseTitleDark,
+                            letterSpacing = 0.4.sp
+                        )
+                        Text(
+                            text = "Your answer automatically calibrates your next session for this muscle group.",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = TextSecondarySlate,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            WorkoutFeedbackRating.entries.forEach { rating ->
+                                val isPicked = selectedFeedback == rating
+                                val activeBg = when (rating) {
+                                    WorkoutFeedbackRating.TOO_SIMPLE -> ExerciseTitleDark
+                                    WorkoutFeedbackRating.RIGHT_FIT -> Color(0xFF15803D)
+                                    WorkoutFeedbackRating.TOO_HARD -> Color(0xFFB45309)
+                                }
+                                val activeTextColor = when (rating) {
+                                    WorkoutFeedbackRating.TOO_SIMPLE -> OnInvertedInk
+                                    else -> Color.White
+                                }
+                                Surface(
+                                    onClick = {
+                                        selectedFeedback = rating
+                                        coachAdaptationNote = onSubmitEffortFeedback(rating)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isPicked) activeBg else SoftSurfaceTint,
+                                    border = BorderStroke(
+                                        width = if (isPicked) 1.5.dp else 1.dp,
+                                        color = if (isPicked) activeBg else CardBorderLight
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("btn_feedback_${rating.id.lowercase()}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = rating.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isPicked) activeTextColor else ExerciseTitleDark,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (coachAdaptationNote.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = EmeraldSuccessLight,
+                                border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("banner_coach_adaptation_confirmation")
+                            ) {
+                                Text(
+                                    text = "COACH ADAPTED: $coachAdaptationNote",
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = ExerciseTitleDark,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                     }
 
                     Text(
                         text = "Fuel with 30–40g protein within 60 mins for clean recovery.",
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
                         color = TextSecondarySlate,
                         textAlign = TextAlign.Center
                     )
@@ -3725,15 +5871,15 @@ private fun SessionCompletedView(
                         ) {
                             Text(
                                 text = "UP NEXT IN YOUR PLAN",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = TextSecondarySlate,
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.4.sp
                             )
                             Text(
                                 text = nextDayLabel,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = ExerciseTitleDark
                             )
                         }
@@ -3741,14 +5887,163 @@ private fun SessionCompletedView(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            if (showSmartReviewBanner && !reviewBannerDismissed) {
+                Spacer(modifier = Modifier.height(14.dp))
+                com.example.ui.components.SmartPostPrReviewBanner(
+                    prCountThisSession = sessionPrEvents.size,
+                    onRateNowClick = {
+                        TacticalAudioHaptics.triggerClickPulse(context)
+                        reviewBannerDismissed = true
+                        onRecordReviewPromptShown()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            com.example.system.ApexInAppReviewManager.launchInAppReview(activity)
+                        }
+                    },
+                    onDismissClick = {
+                        reviewBannerDismissed = true
+                        onRecordReviewPromptShown()
+                    }
+                )
+            }
+
+            // Earned Post-Workout Momentum Pro Offer (Calm Editorial Tone, Peak Motivation, Zero Blocking)
+            if (!isProUser) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = PureWhiteCard,
+                    border = BorderStroke(1.dp, CardBorderLight),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_post_workout_pro_offer")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "KEEP THIS MOMENTUM",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp,
+                                color = TimerAmber
+                            )
+                            Text(
+                                text = "7 DAYS FREE • $0 TODAY",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextSecondarySlate
+                            )
+                        }
+
+                        Text(
+                            text = "Lock in your next 12 weeks with Apex Pro",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ExerciseTitleDark
+                        )
+
+                        Text(
+                            text = "You just logged $totalSetsCompleted sets (~$estimatedKcalBurned kcal). Track exact muscle recovery timing, auto-scaled meal plans, and all 5 human voice coaches.",
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = TextSecondarySlate
+                        )
+
+                        Button(
+                            onClick = {
+                                TacticalAudioHaptics.triggerClickPulse(context)
+                                onOpenProUpgrade()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TimerAmber,
+                                contentColor = Color(0xFF0A0D12)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("btn_post_workout_try_pro")
+                        ) {
+                            Text(
+                                text = "TRY APEX PRO FREE FOR 7 DAYS",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedButton(
+                onClick = {
+                    TacticalAudioHaptics.triggerClickPulse(context)
+                    VictoryShareCardRenderer.shareVictoryCard(
+                        context = context,
+                        summary = VictoryCardSummary(
+                            workoutTitle = dayTitle,
+                            durationMinutes = durationMinutes.coerceAtLeast(10),
+                            setsCompleted = totalSetsCompleted,
+                            estimatedKcal = estimatedKcalBurned,
+                            totalVolumeLabel = if (totalVolumeKg > 0f) {
+                                WorkoutPerformanceEngine.formatWeightValue(totalVolumeKg, useMetricUnits)
+                            } else {
+                                null
+                            },
+                            streakDays = streakDays,
+                            persona = coachPersona,
+                            prEvents = sessionPrEvents
+                        )
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, CardBorderLight),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = PureWhiteCard,
+                    contentColor = ExerciseTitleDark
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("btn_share_victory_card")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Share Victory Card",
+                    tint = ExerciseTitleDark,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = com.example.ui.i18n.LocalAppStrings.current.shareVictoryCardCta,
+                    fontSize = 14.sp,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = ExerciseTitleDark,
+                    letterSpacing = 0.5.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Button(
                 onClick = onReturnHome,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ExerciseTitleDark,
-                    contentColor = PureWhiteCard
+                    containerColor = PrimaryActionBlue,
+                    contentColor = Color.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3758,8 +6053,8 @@ private fun SessionCompletedView(
                 Text(
                     text = returnButtonLabel,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = PureWhiteCard,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                     letterSpacing = 0.5.sp
                 )
             }
@@ -3837,18 +6132,38 @@ internal fun buildQuickStrikeVariant(
     qsSpec: ApexCoachMovementSpec,
     challengeLevel: ExperienceLevel = ExperienceLevel.BEGINNER_JOINT_SAFE
 ): ExerciseFallbackVariant {
-    val isTimed = qsSpec.setsAndRepsLabel.contains(":")
-    val baseParsedValue = if (isTimed) {
-        qsSpec.setsAndRepsLabel.substringAfter(":").toIntOrNull() ?: 30
-    } else {
-        qsSpec.setsAndRepsLabel.removePrefix("x").toIntOrNull() ?: 12
+    val rawLabel = qsSpec.setsAndRepsLabel.trim()
+    val labelLower = rawLabel.lowercase()
+    val isPreScaledSetsLabel = "set" in labelLower && ("×" in rawLabel || "x" in labelLower)
+    val isTimed = when {
+        rawLabel.contains(":") -> true
+        Regex("\\d+\\s*s\\b").containsMatchIn(labelLower) -> true
+        "hold" in labelLower || "flow" in labelLower || "sec" in labelLower -> true
+        else -> false
     }
-    val (scaledSets, scaledValue) = ProgressiveLoadEngine.scaleStandaloneChallengeMove(
-        baseSets = qsSpec.totalSets,
-        baseRepsOrSec = baseParsedValue,
-        isTimedSeconds = isTimed,
-        challengeLevel = challengeLevel
-    )
+
+    val (scaledSets, scaledValue) = if (isPreScaledSetsLabel) {
+        val afterCross = rawLabel.substringAfter("×", rawLabel.substringAfter("x", rawLabel))
+        val parsedCount = Regex("(\\d+)").find(afterCross)?.groupValues?.get(1)?.toIntOrNull()
+            ?: if (isTimed) 40 else 12
+        qsSpec.totalSets.coerceAtLeast(1) to parsedCount.coerceAtLeast(if (isTimed) 15 else 5)
+    } else {
+        val baseParsedValue = if (rawLabel.contains(":")) {
+            val mins = rawLabel.substringBefore(":").filter { it.isDigit() }.toIntOrNull() ?: 0
+            val secs = rawLabel.substringAfter(":").filter { it.isDigit() }.toIntOrNull() ?: 30
+            (mins * 60 + secs).coerceAtLeast(15)
+        } else {
+            Regex("(\\d+)").find(rawLabel)?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (isTimed) 35 else 12
+        }
+        ProgressiveLoadEngine.scaleStandaloneChallengeMove(
+            baseSets = qsSpec.totalSets,
+            baseRepsOrSec = baseParsedValue,
+            isTimedSeconds = isTimed,
+            challengeLevel = challengeLevel
+        )
+    }
+
     val repPrescription = if (isTimed) {
         String.format("%02d:%02d", scaledValue / 60, scaledValue % 60)
     } else {
@@ -3863,7 +6178,7 @@ internal fun buildQuickStrikeVariant(
     }
 
     val qsLower = qsSpec.name.lowercase()
-    val (adaptedName, adaptedAnim, adaptedTip, adaptedIsBodyweight) = if (challengeLevel == ExperienceLevel.NEW_BEGINNER) {
+    val (adaptedName, adaptedAnim, adaptedTip, adaptedIsBodyweight) = if (challengeLevel == ExperienceLevel.NEW_BEGINNER && !isPreScaledSetsLabel) {
         when {
             "jumping jack" in qsLower && "step" !in qsLower && "easy" !in qsLower ->
                 BeginnerMoveAdaptation(
@@ -3879,14 +6194,14 @@ internal fun buildQuickStrikeVariant(
                     "Hands on a sturdy couch or bench edge so wrists and shoulders adapt safely.",
                     true
                 )
-            "pike" in qsLower && "handstand" !in qsLower ->
+            "pike" in qsLower && "handstand" !in qsLower && "cobra" !in qsLower && "flow" !in qsLower ->
                 BeginnerMoveAdaptation(
                     "Wall Push-Ups",
                     ExerciseAnimationType.INCLINE_PUSH_UPS,
                     "Stand arm's length from a wall and press smoothly — zero neck or shoulder strain.",
                     true
                 )
-            "dip" in qsLower && "muscle-up" !in qsLower && "parallel" !in qsLower && "l-sit" !in qsLower ->
+            "dip" in qsLower && "muscle-up" !in qsLower && "parallel" !in qsLower && "l-sit" !in qsLower && "bench" !in qsLower ->
                 BeginnerMoveAdaptation(
                     "Floor Tricep Dips",
                     ExerciseAnimationType.TRICEP_DIPS,
@@ -3928,6 +6243,8 @@ internal fun buildQuickStrikeVariant(
         BeginnerMoveAdaptation(qsSpec.name, qsSpec.animationType, qsSpec.formCueSummary, qsSpec.defaultLoadKg <= 0f)
     }
 
+    val moveGuide = resolveLiveCoachGuide(adaptedAnim, adaptedName)
+
     return ExerciseFallbackVariant(
         name = adaptedName,
         setsAndRepsLabel = setsRepsText,
@@ -3938,18 +6255,14 @@ internal fun buildQuickStrikeVariant(
         primaryMuscle = qsSpec.targetMusclePill,
         secondaryMuscle = "Core & Posture",
         singleFormTip = adaptedTip,
-        breathingPattern = if (isTimed) {
-            "Breathe steadily through your nose—never hold your breath."
-        } else {
-            "Inhale on the lowering phase • Exhale smoothly as you push."
-        },
-        commonMistake = "Rushing reps with momentum or letting your lower back sag.",
-        startPosition = "Brace core & set posture",
-        finishPosition = "Full muscle squeeze",
+        breathingPattern = moveGuide.spokenFormBreathingTip,
+        commonMistake = "Rushing with momentum, shrugging shoulders, or losing neutral spine alignment.",
+        startPosition = moveGuide.setupRule,
+        finishPosition = moveGuide.phaseTwoCue,
         cues = listOf(
             adaptedTip,
-            "Match the trainer's smooth 2-second lowering speed.",
-            "Keep your neck neutral and core braced on every rep."
+            moveGuide.setupRule,
+            moveGuide.spokenFormBreathingTip
         ),
         animationType = adaptedAnim,
         isTimedSeconds = isTimed,
@@ -4558,178 +6871,304 @@ internal fun inferGymAnimationForSpec(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwapExerciseModalSheet(
     targetMuscleLabel: String,
     environment: TrainingEnvironment,
     variants: List<ExerciseFallbackVariant>,
     selectedIndex: Int,
-    onSelectIndex: (Int) -> Unit,
+    onSelectIndex: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = PureWhiteCard,
-            border = BorderStroke(1.dp, CardBorderLight),
+    var saveAlways by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val listScroll = rememberScrollState()
+    val originalOption = variants.firstOrNull()
+    val activeOption = variants.getOrNull(selectedIndex) ?: originalOption
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = PureWhiteCard,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 4.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(NeutralToggleTrack)
+            )
+        },
+        modifier = Modifier.testTag("dialog_swap_exercise")
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("dialog_swap_exercise")
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            // 1. Focused Header — Strictly About THIS Single Exercise + Paused Assurance
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = if (environment == TrainingEnvironment.GYM) {
-                                "SWITCH GYM EXERCISE"
+                                "SWAP THIS EXERCISE • GYM"
                             } else {
-                                "SWITCH HOME EXERCISE"
+                                "SWAP THIS EXERCISE • HOME"
                             },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = RoyalBlue,
-                            letterSpacing = 0.8.sp
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondarySlate,
+                            letterSpacing = 0.5.sp
                         )
-                        Text(
-                            text = "Same Target: $targetMuscleLabel",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = ExerciseTitleDark
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = SoftSurfaceTint
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(TimerAmber)
+                                )
+                                Text(
+                                    text = "PAUSED",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ExerciseTitleDark,
+                                    letterSpacing = 0.3.sp
+                                )
+                            }
+                        }
                     }
 
-                    IconButton(
-                        onClick = onDismiss,
+                    Text(
+                        text = if (activeOption != null) {
+                            "Alternatives for ${activeOption.name}"
+                        } else {
+                            "Choose an Alternative"
+                        },
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ExerciseTitleDark,
+                        lineHeight = 24.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("swap_option_0")
+                    )
+
+                    Text(
+                        text = "Same target: $targetMuscleLabel • Replaces this move only",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = TextSecondarySlate
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("btn_close_swap_sheet")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close alternatives sheet",
+                        tint = ExerciseTitleDark
+                    )
+                }
+            }
+
+            // 2. Restore Original strip (ONLY shown when user already swapped away from the original exercise)
+            if (selectedIndex != 0 && originalOption != null) {
+                Surface(
+                    onClick = { onSelectIndex(0, saveAlways) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = InnerFrameSurface,
+                    border = BorderStroke(1.dp, CardBorderLight),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Row(
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("btn_close_swap_sheet")
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close exercise switcher",
-                            tint = TextSecondarySlate
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = ExerciseTitleDark,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Reset to original: ${originalOption.name}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ExerciseTitleDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "Restore",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondarySlate
                         )
                     }
                 }
+            }
 
-                Text(
-                    text = if (environment == TrainingEnvironment.GYM) {
-                        "Missing a machine in a small gym or want an easier station? Pick the fit that works today:"
-                    } else {
-                        "Pick the variation that feels best for your joints and space today:"
-                    },
-                    fontSize = 12.sp,
-                    color = TextSecondarySlate,
-                    lineHeight = 17.sp
-                )
+            HorizontalDivider(color = SubtleDivider)
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    variants.forEachIndexed { idx, opt ->
-                        val isSelected = idx == selectedIndex
-                        val badgeBg = when (idx) {
-                            0 -> RoyalBlueSoft
-                            1 -> Color(0xFFFEF3C7)
-                            else -> Color(0xFFECFDF5)
-                        }
-                        val badgeFg = when (idx) {
-                            0 -> RoyalBlue
-                            1 -> Color(0xFFB45309)
-                            else -> Color(0xFF047857)
-                        }
-                        Surface(
-                            onClick = { onSelectIndex(idx) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) Color(0xFFF8FAFF) else PureWhiteCard,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) RoyalBlue else CardBorderLight
-                            ),
+            // 3. Direct Alternatives List — Spacious Full-Width Athletic Cards
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(listScroll),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                variants.forEachIndexed { idx, opt ->
+                    if (idx == 0) return@forEachIndexed
+                    val isSelected = idx == selectedIndex
+                    val badgeLower = opt.swapCategoryBadge.lowercase()
+                    val (dotColor, tagLabel) = when {
+                        "hard" in badgeLower -> Color(0xFF0284C7) to "EASIER VERSION"
+                        "missing" in badgeLower || "busy" in badgeLower -> Color(0xFFD97706) to "NO MACHINE / BUSY"
+                        "joint" in badgeLower -> Color(0xFF059669) to "JOINT-SAFE"
+                        "easy" in badgeLower || "challenge" in badgeLower -> ExerciseTitleDark to "MORE CHALLENGING"
+                        else -> TextSecondarySlate to opt.swapCategoryBadge.uppercase()
+                    }
+
+                    Surface(
+                        onClick = { onSelectIndex(idx, saveAlways) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) InnerFrameSurface else PureWhiteCard,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) ExerciseTitleDark else CardBorderLight
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 84.dp)
+                            .testTag("swap_option_$idx")
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .defaultMinSize(minHeight = 68.dp)
-                                .testTag("swap_option_$idx")
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                AnimatedWorkoutCharacter(
-                                    animationType = opt.animationType,
-                                    exerciseName = opt.name,
-                                    containerColor = Color.White,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.White)
-                                )
+                            ExerciseGifStage(
+                                exerciseName = opt.name,
+                                animationType = opt.animationType,
+                                primaryMuscle = opt.primaryMuscle,
+                                equipmentHint = opt.modality,
+                                cornerRadius = 16.dp,
+                                innerPadding = 4.dp,
+                                modifier = Modifier.size(68.dp)
+                            )
 
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = badgeBg
-                                    ) {
-                                        Text(
-                                            text = opt.swapCategoryBadge,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = badgeFg,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = opt.name,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ExerciseTitleDark,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
                                     )
-                                    if (opt.swapReasonNote.isNotBlank()) {
-                                        Text(
-                                            text = opt.swapReasonNote,
-                                            fontSize = 11.sp,
-                                            color = TextSecondarySlate,
-                                            lineHeight = 15.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    Text(
+                                        text = tagLabel,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = dotColor,
+                                        letterSpacing = 0.3.sp,
+                                        maxLines = 1
+                                    )
                                 }
 
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Selected option",
-                                        tint = RoyalBlue,
-                                        modifier = Modifier.size(22.dp)
+                                Text(
+                                    text = opt.name,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExerciseTitleDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Text(
+                                    text = opt.swapReasonNote.ifBlank { opt.singleFormTip },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = TextSecondarySlate,
+                                    lineHeight = 16.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                if (opt.modality.isNotBlank()) {
+                                    Text(
+                                        text = opt.modality,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondarySlate,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = "Select option",
-                                        tint = TextSecondarySlate,
-                                        modifier = Modifier.size(20.dp)
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) ExerciseTitleDark else SoftPillSurface,
+                                modifier = Modifier.defaultMinSize(minWidth = 54.dp, minHeight = 48.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = if (isSelected) "Active" else "Use",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) OnInvertedInk else ExerciseTitleDark
                                     )
                                 }
                             }
@@ -4737,6 +7176,160 @@ private fun SwapExerciseModalSheet(
                     }
                 }
             }
+
+            // 4. Clean Bottom Persistence Preference (Quiet, uncluttered footer)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = InnerFrameSurface,
+                border = BorderStroke(1.dp, CardBorderLight),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("swap_scope_toggle")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = "Always use my chosen swap",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExerciseTitleDark
+                        )
+                        Text(
+                            text = if (saveAlways) {
+                                "Saved automatically for future workouts"
+                            } else {
+                                "Applies to today's session only"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = TextSecondarySlate
+                        )
+                    }
+                    Switch(
+                        checked = saveAlways,
+                        onCheckedChange = { saveAlways = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = OnInvertedInk,
+                            checkedTrackColor = ExerciseTitleDark,
+                            uncheckedThumbColor = PureWhiteCard,
+                            uncheckedTrackColor = NeutralToggleTrack,
+                            uncheckedBorderColor = Color.Transparent
+                        ),
+                        modifier = Modifier.testTag(if (saveAlways) "swap_scope_always" else "swap_scope_today")
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun buildReasonPoweredVariantsForQuickStrike(
+    qsSpec: ApexCoachMovementSpec,
+    environment: TrainingEnvironment,
+    challengeLevel: ExperienceLevel,
+    excludedExerciseNames: Set<String> = emptySet()
+): List<ExerciseFallbackVariant> {
+    val base = buildQuickStrikeVariant(qsSpec, challengeLevel)
+    val swaps = ExerciseResearchMatrix.buildReasonBasedSwaps(
+        exerciseName = base.name,
+        targetMuscle = base.primaryMuscle,
+        environment = environment,
+        level = challengeLevel,
+        animationType = base.animationType,
+        defaultLoadKg = qsSpec.defaultLoadKg,
+        formCue = base.singleFormTip,
+        excludedExerciseNames = excludedExerciseNames
+    )
+    return swaps.mapIndexed { idx, opt ->
+        if (idx == 0) {
+            base.copy(
+                modality = opt.modality,
+                swapCategoryBadge = opt.reason.badge,
+                swapReasonNote = opt.reasonNote,
+                isBodyweight = opt.isBodyweight || environment == TrainingEnvironment.HOME,
+                loadMultiplier = opt.loadMultiplier
+            )
+        } else {
+            base.copy(
+                name = opt.name,
+                modality = opt.modality,
+                singleFormTip = opt.formCue,
+                cues = listOf(opt.formCue, base.breathingPattern),
+                animationType = opt.animationType,
+                isBodyweight = opt.isBodyweight || environment == TrainingEnvironment.HOME,
+                swapCategoryBadge = opt.reason.badge,
+                swapReasonNote = opt.reasonNote,
+                loadMultiplier = opt.loadMultiplier
+            )
+        }
+    }
+}
+
+internal fun buildReasonPoweredVariantsForScheduled(
+    spec: CombatExerciseSpec,
+    index: Int,
+    dayIndex: Int,
+    experienceLevel: ExperienceLevel,
+    bodyweightKg: Float,
+    sex: BiologicalSex,
+    completedWorkoutsCount: Int,
+    daysPerWeek: Int,
+    trackWeekOverride: Int?,
+    intensityMode: WorkoutIntensityMode,
+    environment: TrainingEnvironment,
+    excludedExerciseNames: Set<String> = emptySet()
+): List<ExerciseFallbackVariant> {
+    val existing = buildFallbackVariantsFor(
+        spec = spec,
+        index = index,
+        dayIndex = dayIndex,
+        experienceLevel = experienceLevel,
+        bodyweightKg = bodyweightKg,
+        sex = sex,
+        completedWorkoutsCount = completedWorkoutsCount,
+        daysPerWeek = daysPerWeek,
+        trackWeekOverride = trackWeekOverride,
+        intensityMode = intensityMode,
+        environment = environment
+    )
+    val primary = existing.firstOrNull() ?: return existing
+    val swaps = ExerciseResearchMatrix.buildReasonBasedSwaps(
+        exerciseName = primary.name,
+        targetMuscle = primary.primaryMuscle,
+        environment = environment,
+        level = experienceLevel,
+        animationType = primary.animationType,
+        defaultLoadKg = spec.defaultLoadKg,
+        formCue = primary.singleFormTip,
+        excludedExerciseNames = excludedExerciseNames
+    )
+    return swaps.mapIndexed { idx, opt ->
+        if (idx == 0) {
+            primary.copy(
+                swapCategoryBadge = opt.reason.badge,
+                swapReasonNote = opt.reasonNote
+            )
+        } else {
+            primary.copy(
+                name = opt.name,
+                modality = opt.modality,
+                singleFormTip = opt.formCue,
+                cues = listOf(opt.formCue, primary.breathingPattern),
+                animationType = opt.animationType,
+                isBodyweight = opt.isBodyweight || environment == TrainingEnvironment.HOME,
+                swapCategoryBadge = opt.reason.badge,
+                swapReasonNote = opt.reasonNote,
+                loadMultiplier = opt.loadMultiplier
+            )
         }
     }
 }
@@ -4884,7 +7477,7 @@ internal fun buildFallbackVariantsFor(
         val gymSeeds: List<SwapMoveSeed> = when {
             // 1. Incline Chest Press
             "incline" in specLower && "press" in specLower -> {
-                if ("machine" in specLower || isNewBeg) {
+                if ("machine" in specLower) {
                     listOf(
                         SwapMoveSeed(
                             name = "Incline Machine Chest Press",
@@ -4949,7 +7542,7 @@ internal fun buildFallbackVariantsFor(
 
             // 2. Mid / Flat Chest Press
             ("flat" in specLower || "machine chest" in specLower) && "press" in specLower -> {
-                if ("machine" in specLower || isNewBeg) {
+                if ("machine" in specLower) {
                     listOf(
                         SwapMoveSeed(
                             name = "Seated Machine Chest Press",
@@ -5107,15 +7700,15 @@ internal fun buildFallbackVariantsFor(
                 )
             )
 
-            // 6. Assisted Dip Machine / Parallel-Bar Dips
+            // 6. Bench Tricep Dips / Parallel-Bar Dips
             "dip" in specLower -> listOf(
                 SwapMoveSeed(
-                    name = if (isNewBeg) "Assisted Dip Machine" else spec.name,
-                    modality = if (isNewBeg) "Counterweight Dip Station" else spec.modalityTag,
+                    name = if (isNewBeg) "Seated Bench Tricep Dips" else spec.name,
+                    modality = if (isNewBeg) "Gym Flat Bench" else spec.modalityTag,
                     anim = ExerciseAnimationType.TRICEP_DIPS,
                     tip = baseTip,
                     badge = "Standard Gym",
-                    reason = "Compound lower-chest & tricep station",
+                    reason = "Compound lower-chest & tricep movement",
                     isBodyweight = true,
                     loadMultiplier = 0f
                 ),
@@ -5175,15 +7768,15 @@ internal fun buildFallbackVariantsFor(
                 )
             }
 
-            // 8. Chest-Supported Machine Row
-            "chest-supported" in specLower || ("machine" in specLower && "row" in specLower) -> listOf(
+            // 8. One-Arm Dumbbell Row / Chest-Supported Machine Row
+            "chest-supported" in specLower || "one-arm" in specLower || ("machine" in specLower && "row" in specLower) -> listOf(
                 SwapMoveSeed(
-                    name = "Chest-Supported Machine Row",
+                    name = spec.name,
                     modality = spec.modalityTag,
                     anim = ExerciseAnimationType.SEATED_CABLE_ROW,
                     tip = baseTip,
                     badge = "Standard Gym",
-                    reason = "Chest pad removes lower-back fatigue completely",
+                    reason = "Bench-supported back row with zero lower-back strain",
                     loadMultiplier = 1.0f
                 ),
                 SwapMoveSeed(
@@ -5366,7 +7959,7 @@ internal fun buildFallbackVariantsFor(
 
             // 14. Shoulder Press
             "shoulder press" in specLower -> {
-                if ("machine" in specLower || isNewBeg) {
+                if ("machine" in specLower) {
                     listOf(
                         SwapMoveSeed(
                             name = "Seated Machine Shoulder Press",
@@ -5712,15 +8305,15 @@ internal fun buildFallbackVariantsFor(
                 )
             )
 
-            // 24. Seated Hip Abductor Machine
-            "abductor" in specLower -> listOf(
+            // 24. Dumbbell Sumo Squat / Hip Abductor
+            "sumo squat" in specLower || "abductor" in specLower -> listOf(
                 SwapMoveSeed(
-                    name = "Seated Hip Abductor Machine",
+                    name = spec.name,
                     modality = spec.modalityTag,
-                    anim = ExerciseAnimationType.FORWARD_LUNGES,
+                    anim = if ("sumo" in specLower) ExerciseAnimationType.BODYWEIGHT_SQUATS else ExerciseAnimationType.FORWARD_LUNGES,
                     tip = baseTip,
                     badge = "Standard Gym",
-                    reason = "Targets upper & outer glute shelf for hourglass hip curve",
+                    reason = "Targets glutes & outer-inner hip curve with a single dumbbell",
                     loadMultiplier = 1.0f
                 ),
                 SwapMoveSeed(
@@ -5729,8 +8322,8 @@ internal fun buildFallbackVariantsFor(
                     anim = ExerciseAnimationType.BODYWEIGHT_SQUATS,
                     tip = "Set feet slightly wider with toes turned 15° out and squeeze upper glutes.",
                     badge = "Small Gym • Dumbbells Only",
-                    reason = "No hip-abductor machine? Wide-foot dumbbell bridge hits upper glutes",
-                    loadMultiplier = 0.65f
+                    reason = "Wide-foot dumbbell bridge hits glutes with zero knee load",
+                    loadMultiplier = 0.85f
                 ),
                 SwapMoveSeed(
                     name = "Cable Glute Kickbacks",
@@ -5738,8 +8331,8 @@ internal fun buildFallbackVariantsFor(
                     anim = ExerciseAnimationType.FORWARD_LUNGES,
                     tip = "Kick heel back and 30° outward on low pulley to sculpt upper glute.",
                     badge = "Easier to Handle",
-                    reason = "Smooth ankle-cuff pulley alternative when abductor seat is taken",
-                    loadMultiplier = 0.35f
+                    reason = "Smooth ankle-cuff pulley alternative for upper-glute shape",
+                    loadMultiplier = 0.65f
                 )
             )
 
@@ -5805,15 +8398,15 @@ internal fun buildFallbackVariantsFor(
                 )
             )
 
-            // 27. Captain's Chair Knee Raise
+            // 27. Hanging Knee Raises / Captain's Chair
             "captain" in specLower || "knee raise" in specLower -> listOf(
                 SwapMoveSeed(
-                    name = "Captain's Chair Knee Raise",
+                    name = spec.name,
                     modality = spec.modalityTag,
                     anim = ExerciseAnimationType.ABDOMINAL_CRUNCHES,
                     tip = baseTip,
                     badge = "Standard Gym",
-                    reason = "Forearm- & back-supported lower-ab curl",
+                    reason = "Direct lower-ab pelvic curl",
                     isBodyweight = true,
                     loadMultiplier = 0f
                 ),
@@ -5872,16 +8465,17 @@ internal fun buildFallbackVariantsFor(
                 )
             )
 
-            // 29. Standing Cable Pallof Hold / Finisher
-            "pallof" in specLower -> listOf(
+            // 29. Weighted Ab Plank Hold / Pallof Core Hold
+            "pallof" in specLower || "weighted ab plank" in specLower -> listOf(
                 SwapMoveSeed(
                     name = spec.name,
                     modality = spec.modalityTag,
                     anim = ExerciseAnimationType.PLANK_HOLD,
                     tip = baseTip,
                     badge = "Standard Gym",
-                    reason = "Standing cable waist cincher — zero neck or lower-back crunch strain",
-                    loadMultiplier = 1.0f
+                    reason = "360° deep core brace with zero neck or lower-back crunch strain",
+                    isBodyweight = "plank" in specLower,
+                    loadMultiplier = if ("plank" in specLower) 0f else 1.0f
                 ),
                 SwapMoveSeed(
                     name = "Bench Forearm Plank Brace",
@@ -6683,7 +9277,7 @@ internal fun buildFallbackVariantsFor(
             )
         )
 
-        "abductor" in specLower -> listOf(
+        "abductor" in specLower || "sumo squat" in specLower -> listOf(
             SwapMoveSeed(
                 name = "Standing Hip Abductions",
                 modality = "Wall-Supported Standing",

@@ -1,6 +1,6 @@
 {
-  "name": "Apex Protocol",
-  "description": "Tactical physical telemetry, morphological gap calibration, 4-day machine/dumbbell combat deck with 90s rest engine, and daily metabolic compliance ledger.",
+  "name": "Apex Coach",
+  "description": "High-definition personal fitness guidance, honest body transformation timelines, 720p/512p movement coaching, and daily nutrition tracking.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

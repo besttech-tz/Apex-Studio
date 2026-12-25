@@ -12,40 +12,57 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +84,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.system.ApexNotificationScheduler
+import com.example.system.TacticalAudioHaptics
+import com.example.system.WorkoutAlarmService
 import com.example.system.WorkoutMusicEngine
+import com.example.system.configureAppCheck
 import com.example.ui.ApexNavDestination
 import com.example.ui.ApexRoutes
 import com.example.ui.ApexViewModel
@@ -84,7 +105,9 @@ import com.example.ui.screens.ReportProgressScreen
 import com.example.ui.theme.ApexProtocolTheme
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.PureWhiteCard
+import com.example.ui.theme.SoftPillSurface
 import com.example.ui.theme.SubtleDivider
+import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
 
 private object ApexEngineRoutes {
@@ -96,29 +119,80 @@ private object ApexEngineRoutes {
 }
 
 class MainActivity : ComponentActivity() {
+    private val openWorkoutFromAlarmState = mutableStateOf(false)
+    private val openRemindersFromAlarmState = mutableStateOf(false)
+
+    private fun handleAlarmLaunchIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val checkpointId = intent.getIntExtra(
+            ApexNotificationScheduler.EXTRA_CHECKPOINT_ID,
+            ApexNotificationScheduler.ID_WORKOUT_TIME
+        )
+        if (intent.getBooleanExtra(WorkoutAlarmActivity.EXTRA_OPEN_WORKOUT_FROM_ALARM, false)) {
+            ApexNotificationScheduler.cancelPendingFollowUpNags(this, checkpointId)
+            WorkoutAlarmService.stopRinging(this)
+            openWorkoutFromAlarmState.value = true
+        }
+        if (intent.getBooleanExtra(WorkoutAlarmActivity.EXTRA_OPEN_REMINDERS_FROM_ALARM, false)) {
+            ApexNotificationScheduler.cancelPendingFollowUpNags(this, checkpointId)
+            WorkoutAlarmService.stopRinging(this)
+            openRemindersFromAlarmState.value = true
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
+        handleAlarmLaunchIntent(intent)
         setContent {
-            ApexProtocolTheme {
-                val context = LocalContext.current
-                val viewModel: ApexViewModel = viewModel(
-                    factory = ApexViewModel.Factory(context)
+            val context = LocalContext.current
+            val viewModel: ApexViewModel = viewModel(
+                factory = ApexViewModel.Factory(context)
+            )
+            val uiStateForTheme by viewModel.uiState.collectAsStateWithLifecycle()
+            ApexProtocolTheme(themeMode = uiStateForTheme.profile.appThemeMode) {
+                ApexProtocolApp(
+                    viewModel = viewModel,
+                    openWorkoutFromAlarm = openWorkoutFromAlarmState.value,
+                    onConsumedOpenWorkoutFromAlarm = { openWorkoutFromAlarmState.value = false },
+                    openRemindersFromAlarm = openRemindersFromAlarmState.value,
+                    onConsumedOpenRemindersFromAlarm = { openRemindersFromAlarmState.value = false }
                 )
-                ApexProtocolApp(viewModel = viewModel)
             }
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAlarmLaunchIntent(intent)
+    }
+
+    override fun onStop() {
+        if (WorkoutMusicEngine.state.value.isPlaying) {
+            WorkoutMusicEngine.stop()
+        }
+        TacticalAudioHaptics.stopActiveSessionAudio()
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        WorkoutMusicEngine.stop()
+        if (WorkoutMusicEngine.state.value.isPlaying) {
+            WorkoutMusicEngine.stop()
+        }
+        TacticalAudioHaptics.stopActiveSessionAudio()
         super.onDestroy()
     }
 }
 
 @Composable
 fun ApexProtocolApp(
-    viewModel: ApexViewModel
+    viewModel: ApexViewModel,
+    openWorkoutFromAlarm: Boolean = false,
+    onConsumedOpenWorkoutFromAlarm: () -> Unit = {},
+    openRemindersFromAlarm: Boolean = false,
+    onConsumedOpenRemindersFromAlarm: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val onboardingPrefs = remember(context) {
@@ -130,6 +204,7 @@ fun ApexProtocolApp(
 
     LaunchedEffect(Unit) {
         com.example.system.ExerciseAnimationMediaResolver.prefetchAllExercises(context)
+        com.example.domain.HomeWorkoutCatalog.warmUpAllCatalogsAsync()
         if (!onboardingPrefs.getBoolean("fresh_slate_seeded_v12", false)) {
             onboardingPrefs.edit().putBoolean("fresh_slate_seeded_v12", true).apply()
             if (!hasAcceptedProtocol) {
@@ -141,20 +216,16 @@ fun ApexProtocolApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val restTimerState by viewModel.restTimerState.collectAsStateWithLifecycle()
     val progressionOffsets by viewModel.exerciseProgressionOffsets.collectAsStateWithLifecycle()
+    val sessionExerciseWeights by viewModel.sessionExerciseWeights.collectAsStateWithLifecycle()
+    val sessionPrEvents by viewModel.sessionPrEvents.collectAsStateWithLifecycle()
     val settingsInitialTab by viewModel.settingsInitialTab.collectAsStateWithLifecycle()
+    val billingState by viewModel.billingState.collectAsStateWithLifecycle()
+    val paywallVisible by viewModel.paywallVisible.collectAsStateWithLifecycle()
+    val paywallHighlightedFeature by viewModel.paywallHighlightedFeature.collectAsStateWithLifecycle()
+    var paywallTriggeredFromOnboarding by rememberSaveable { mutableStateOf(false) }
 
     val appStrings = remember(uiState.profile.appLanguageCode) {
         stringsForLanguage(AppLanguage.fromCode(uiState.profile.appLanguageCode))
-    }
-
-    // Apply App Setting: Keep Screen On while using the application
-    LaunchedEffect(uiState.profile.keepScreenAwake) {
-        val window = (context as? Activity)?.window
-        if (uiState.profile.keepScreenAwake) {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
     }
 
     var hasNotificationPermission by remember {
@@ -199,6 +270,7 @@ fun ApexProtocolApp(
                 uiState = uiState,
                 onSelectBiologicalSex = viewModel::selectBiologicalSex,
                 onSelectAgeTier = viewModel::selectAgeTier,
+                onUpdateAge = viewModel::updateAge,
                 onSelectExperienceLevel = viewModel::selectExperienceLevel,
                 onSetMeasurementsKnown = viewModel::setMeasurementsKnown,
                 onSelectVisualStartingBody = viewModel::selectVisualStartingBody,
@@ -228,6 +300,10 @@ fun ApexProtocolApp(
                         viewModel.toggleBackgroundAlarms(false)
                     }
                 },
+                onSetUse24HourClock = viewModel::setUse24HourClock,
+                onSelectCoachPersona = viewModel::setCoachPersona,
+                onSelectCoachVoiceGender = viewModel::setCoachVoiceGender,
+                onPreviewCoachPersona = viewModel::previewCoachPersona,
                 onPickSpecimenPhoto = { uri -> viewModel.onPhotoPicked(1, uri) },
                 onPickBenchmarkPhoto = { uri -> viewModel.onPhotoPicked(2, uri) },
                 onClearPhotoSlot = viewModel::clearPickedPhoto,
@@ -235,13 +311,23 @@ fun ApexProtocolApp(
                 onSelectGoalBracket = viewModel::selectGoalBfBracket,
                 onUpdateSelectedShapeCardIds = viewModel::updateSelectedShapeCardIds,
                 onUpdateBiometrics = viewModel::updateBiometrics,
+                onSetUseMetricUnits = viewModel::setUseMetricUnits,
                 onToggleWeakpoint = viewModel::toggleWeakpoint,
                 onLockInProtocolAndViewWorkout = {
-                    viewModel.ensurePlanStartInitializedOnOnboardingLock()
-                    onboardingPrefs.edit().putBoolean("profile_accepted", true).apply()
                     hasAcceptedProtocol = true
-                    viewModel.selectCombatDay(0)
-                    viewModel.selectDestination(ApexNavDestination.HOME_DASHBOARD)
+                    onboardingPrefs.edit().putBoolean("profile_accepted", true).apply()
+                    viewModel.lockInOnboardingAndStartPlan()
+                    if (!uiState.profile.apexPlanTier.isPro) {
+                        paywallTriggeredFromOnboarding = true
+                        viewModel.openProPaywall(null)
+                    }
+                },
+                onStartProTrialFromOnboarding = {
+                    hasAcceptedProtocol = true
+                    onboardingPrefs.edit().putBoolean("profile_accepted", true).apply()
+                    paywallTriggeredFromOnboarding = true
+                    viewModel.lockInOnboardingAndStartPlan()
+                    viewModel.openProPaywall(null)
                 }
             )
             return@CompositionLocalProvider
@@ -264,42 +350,194 @@ fun ApexProtocolApp(
             }
         }
 
-        Scaffold(
+        val musicState by WorkoutMusicEngine.state.collectAsStateWithLifecycle()
+        val activeAlarm by WorkoutAlarmService.activeAlarm.collectAsStateWithLifecycle()
+        var isLiveWorkoutActive by rememberSaveable { mutableStateOf(false) }
+
+        LaunchedEffect(currentRoute) {
+            if (currentRoute != ApexEngineRoutes.ROUTE_ACTIVE_SESSION) {
+                isLiveWorkoutActive = false
+            }
+        }
+
+        LaunchedEffect(openWorkoutFromAlarm) {
+            if (openWorkoutFromAlarm) {
+                viewModel.openWorkoutHub()
+                navigateToRoute(ApexEngineRoutes.ROUTE_ACTIVE_SESSION)
+                onConsumedOpenWorkoutFromAlarm()
+            }
+        }
+
+        LaunchedEffect(openRemindersFromAlarm) {
+            if (openRemindersFromAlarm) {
+                viewModel.setSettingsInitialTab(0)
+                viewModel.selectDestination(ApexNavDestination.CALIBRATION)
+                navigateToRoute(ApexEngineRoutes.ROUTE_SETTINGS_HUB)
+                onConsumedOpenRemindersFromAlarm()
+            }
+        }
+
+        // If an alarm is actively ringing while the app is visible (or user tapped the app icon
+        // while hearing the alarm), immediately present the full-screen reminder/alarm screen so
+        // the alarm can NEVER ring invisibly in the background without clear user controls.
+        val ringingPayload = activeAlarm
+        if (ringingPayload != null) {
+            WorkoutAlarmScreen(
+                timeLabel = ringingPayload.timeLabel,
+                title = ringingPayload.title,
+                body = ringingPayload.body,
+                snoozeMinutes = ringingPayload.snoozeMinutes,
+                attemptNumber = ringingPayload.attemptNumber,
+                use24HourClock = ringingPayload.use24HourClock,
+                requireConfirmDismiss = ringingPayload.requireConfirmDismiss,
+                personaId = ringingPayload.personaId,
+                dismissMission = uiState.profile.alarmDismissMission,
+                onStartWorkout = {
+                    ApexNotificationScheduler.cancelPendingFollowUpNags(context, ringingPayload.checkpointId)
+                    WorkoutAlarmService.stopRinging(context)
+                    viewModel.openWorkoutHub()
+                    navigateToRoute(ApexEngineRoutes.ROUTE_ACTIVE_SESSION)
+                },
+                onSnooze = {
+                    WorkoutAlarmService.stopRinging(context)
+                    ApexNotificationScheduler.scheduleSnoozeAlarm(
+                        context = context,
+                        checkpointId = ringingPayload.checkpointId,
+                        snoozeMinutes = ringingPayload.snoozeMinutes
+                    )
+                },
+                onOpenReminders = {
+                    ApexNotificationScheduler.cancelPendingFollowUpNags(context, ringingPayload.checkpointId)
+                    WorkoutAlarmService.stopRinging(context)
+                    viewModel.setSettingsInitialTab(0)
+                    viewModel.selectDestination(ApexNavDestination.CALIBRATION)
+                    navigateToRoute(ApexEngineRoutes.ROUTE_SETTINGS_HUB)
+                },
+                onDismiss = {
+                    ApexNotificationScheduler.cancelPendingFollowUpNags(context, ringingPayload.checkpointId)
+                    WorkoutAlarmService.stopRinging(context)
+                }
+            )
+            return@CompositionLocalProvider
+        }
+
+        val hideBottomNav = currentRoute == ApexEngineRoutes.ROUTE_ACTIVE_SESSION && isLiveWorkoutActive
+        val shouldKeepScreenOn = uiState.profile.keepScreenAwake || hideBottomNav
+
+        LaunchedEffect(shouldKeepScreenOn) {
+            val window = (context as? Activity)?.window
+            if (shouldKeepScreenOn) {
+                window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+
+        val handleSelectTopLevelRoute: (String) -> Unit = { route ->
+            if (!(route == currentRoute && route != ApexEngineRoutes.ROUTE_ACTIVE_SESSION)) {
+                if (musicState.isPlaying) {
+                    WorkoutMusicEngine.stop()
+                }
+                if (currentRoute == ApexEngineRoutes.ROUTE_ACTIVE_SESSION && route != ApexEngineRoutes.ROUTE_ACTIVE_SESSION) {
+                    TacticalAudioHaptics.stopActiveSessionAudio()
+                    com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
+                }
+                when (route) {
+                    ApexEngineRoutes.ROUTE_DASHBOARD -> {
+                        viewModel.selectDestination(ApexNavDestination.HOME_DASHBOARD)
+                    }
+                    ApexEngineRoutes.ROUTE_ACTIVE_SESSION ->
+                        viewModel.openWorkoutHub()
+                    ApexEngineRoutes.ROUTE_SETTINGS_HUB -> {
+                        viewModel.setSettingsInitialTab(0)
+                        viewModel.selectDestination(ApexNavDestination.CALIBRATION)
+                    }
+                    else -> {
+                        TacticalAudioHaptics.triggerClickPulse(context)
+                    }
+                }
+                if (route != currentRoute) {
+                    navigateToRoute(route)
+                }
+            }
+        }
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(HomeBackground),
-            containerColor = HomeBackground,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                ApexEngineBottomNavigationDock(
-                    currentRoute = currentRoute,
-                    onSelectRoute = { route ->
-                        when (route) {
-                            ApexEngineRoutes.ROUTE_DASHBOARD -> {
-                                WorkoutMusicEngine.stop()
-                                viewModel.selectDestination(ApexNavDestination.HOME_DASHBOARD)
-                            }
-                            ApexEngineRoutes.ROUTE_ACTIVE_SESSION ->
-                                viewModel.openWorkoutHub()
-                            ApexEngineRoutes.ROUTE_SETTINGS_HUB -> {
-                                viewModel.setSettingsInitialTab(0)
-                                viewModel.selectDestination(ApexNavDestination.CALIBRATION)
-                            }
-                        }
-                        navigateToRoute(route)
-                    }
-                )
-            }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = ApexEngineRoutes.ROUTE_DASHBOARD,
+                .background(HomeBackground)
+        ) {
+            val useNavigationRail = maxWidth >= 600.dp
+
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .statusBarsPadding()
-                    .background(HomeBackground)
-            ) {
+                    .background(HomeBackground),
+                containerColor = HomeBackground,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (!hideBottomNav && !useNavigationRail) {
+                        ApexEngineBottomNavigationDock(
+                            currentRoute = currentRoute,
+                            onSelectRoute = handleSelectTopLevelRoute
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .background(HomeBackground)
+                ) {
+                    if (useNavigationRail && !hideBottomNav) {
+                        ApexEngineNavigationRail(
+                            currentRoute = currentRoute,
+                            onSelectRoute = handleSelectTopLevelRoute
+                        )
+                        VerticalDivider(thickness = 1.dp, color = SubtleDivider)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(HomeBackground),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                .background(HomeBackground)
+                        ) {
+                            if (musicState.isPlaying && currentRoute != ApexEngineRoutes.ROUTE_ACTIVE_SESSION) {
+                                GlobalActiveAudioTopBar(
+                                    trackTitle = musicState.activeTrackTitle,
+                                    onPauseAudio = {
+                                        WorkoutMusicEngine.togglePlayPause(context)
+                                        TacticalAudioHaptics.stopActiveSessionAudio()
+                                    },
+                                    onStopAudio = {
+                                        WorkoutMusicEngine.stop()
+                                        TacticalAudioHaptics.stopActiveSessionAudio()
+                                    }
+                                )
+                            }
+
+                            NavHost(
+                                navController = navController,
+                                startDestination = ApexEngineRoutes.ROUTE_DASHBOARD,
+                                enterTransition = { fadeIn(animationSpec = tween(120)) },
+                                exitTransition = { fadeOut(animationSpec = tween(120)) },
+                                popEnterTransition = { fadeIn(animationSpec = tween(120)) },
+                                popExitTransition = { fadeOut(animationSpec = tween(120)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .background(HomeBackground)
+                            ) {
                 // 1. DASHBOARD
                 composable(ApexEngineRoutes.ROUTE_DASHBOARD) {
                     HomeDashboardScreen(
@@ -307,7 +545,10 @@ fun ApexProtocolApp(
                         restTimerState = restTimerState,
                         progressionOffsets = progressionOffsets,
                         onSelectTrainingEnvironment = viewModel::selectTrainingEnvironment,
+                        onToggleTemporaryTodayEnvironment = viewModel::toggleTemporaryTodayEnvironment,
                         onSelectWorkoutIntensity = viewModel::selectWorkoutIntensity,
+                        onSelectExperienceLevel = viewModel::selectExperienceLevel,
+                        onSelectDailyReadiness = viewModel::selectDailyReadiness,
                         onToggleRestDay = viewModel::toggleRestDay,
                         onSelectRotationWeek = viewModel::selectRotationWeek,
                         onOpenWorkoutHubClick = {
@@ -375,7 +616,12 @@ fun ApexProtocolApp(
                         onTestCheckpointAlarm = viewModel::testFireCheckpointDispatch,
                         onSubmitWeeklyAudit = viewModel::submitWeeklyAudit,
                         onSimulateStagnation = viewModel::simulateStagnationScenario,
-                        onLogProgressiveDrop = viewModel::logProgressiveDropScenario
+                        onLogProgressiveDrop = viewModel::logProgressiveDropScenario,
+                        onActivateWeeklyStreakFreeze = viewModel::activateWeeklyStreakFreeze,
+                        onOpenProPaywall = {
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall()
+                        }
                     )
                 }
 
@@ -426,7 +672,29 @@ fun ApexProtocolApp(
                         onCompleteMidwayFromHub = {
                             viewModel.completeMidwayWorkoutNow()
                         },
+                        onRecordWorkoutFeedback = viewModel::recordWorkoutEffortFeedback,
+                        onRecordExercisePerformance = viewModel::recordExercisePerformanceLog,
+                        sessionExerciseWeights = sessionExerciseWeights,
+                        onUpdateSessionExerciseWeightKg = viewModel::updateSessionExerciseWeightKg,
+                        onRecordLiveSetCompleted = viewModel::recordLiveWorkoutSetCompleted,
+                        onSavePermanentExerciseSwap = viewModel::savePermanentExerciseSwap,
+                        onCompleteChallengeRestDay = viewModel::completeChallengeRestDay,
+                        sessionPrEvents = sessionPrEvents,
+                        onClearSessionPrEvents = viewModel::clearSessionPrEvents,
+                        onRecordSmartReviewPromptShown = viewModel::recordSmartReviewPromptShown,
+                        onLiveWorkoutActiveChanged = { active ->
+                            isLiveWorkoutActive = active
+                        },
+                        onConsumeDailyEnergyOrOpenPaywall = viewModel::consumeDailyEnergyOrOpenPaywall,
+                        onOpenProPaywallForFeature = { gate ->
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall(gate)
+                        },
                         onNavigateBackHome = {
+                            isLiveWorkoutActive = false
+                            WorkoutMusicEngine.stop()
+                            TacticalAudioHaptics.stopActiveSessionAudio()
+                            com.example.system.WorkoutSessionNotificationManager.cancelActiveWorkoutNotification(context)
                             viewModel.clearQuickStrikeWorkout()
                             viewModel.selectDestination(ApexNavDestination.HOME_DASHBOARD)
                             navigateToRoute(ApexEngineRoutes.ROUTE_DASHBOARD)
@@ -439,8 +707,19 @@ fun ApexProtocolApp(
                     FoodIntelligenceScreen(
                         uiState = uiState,
                         onAddFoodItemProtein = viewModel::addFoodItemProtein,
+                        onLogFoodEntry = viewModel::logFoodCatalogEntry,
+                        onUndoFoodEntry = viewModel::undoFoodCatalogEntry,
                         onAddWaterMl = viewModel::addWaterMl,
-                        onResetWater = viewModel::resetWater
+                        onResetWater = viewModel::resetWater,
+                        onResetDailyNutrition = viewModel::resetDailyNutrition,
+                        onSaveCustomGoToMeal = viewModel::saveCustomGoToMeal,
+                        onDeleteGoToMeal = viewModel::deleteGoToMeal,
+                        onLogSavedGoToMeal = viewModel::logSavedGoToMeal,
+                        onLogProteinGapSuggestion = viewModel::logProteinGapSuggestion,
+                        onOpenProPaywallForFeature = { gate ->
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall(gate)
+                        }
                     )
                 }
 
@@ -460,6 +739,16 @@ fun ApexProtocolApp(
                         onSubmitWeeklyCheckIn = viewModel::submitWeeklyCheckIn,
                         onSimulateStagnation = viewModel::simulateStagnationScenario,
                         onLogProgressiveDrop = viewModel::logProgressiveDropScenario,
+                        onImportProgressPhotoUri = { uri -> viewModel.importProgressPhotoFromUri(uri) },
+                        onDeleteProgressPhoto = viewModel::deleteProgressPhoto,
+                        onActivateWeeklyStreakFreeze = viewModel::activateWeeklyStreakFreeze,
+                        onLogStrengthCurvePoint = viewModel::logStrengthCurvePoint,
+                        onAddBodyMeasurement = viewModel::addBodyMeasurementEntry,
+                        onDeleteBodyMeasurement = viewModel::deleteBodyMeasurementEntry,
+                        onOpenProPaywallForFeature = { gate ->
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall(gate)
+                        },
                         onOpenPlanSettings = {
                             viewModel.setSettingsInitialTab(1)
                             viewModel.selectDestination(ApexNavDestination.CALIBRATION)
@@ -475,10 +764,15 @@ fun ApexProtocolApp(
                         initialTab = settingsInitialTab,
                         onTabChanged = viewModel::setSettingsInitialTab,
                         onSelectAppLanguage = viewModel::selectAppLanguage,
+                        onSelectAppThemeMode = viewModel::setAppThemeMode,
                         onSetUseMetricUnits = viewModel::setUseMetricUnits,
                         onSetKeepScreenAwake = viewModel::setKeepScreenAwake,
                         onSetVibrationEnabled = viewModel::setVibrationEnabled,
+                        onExportBackupToUri = viewModel::exportBackupToUri,
+                        onRestoreBackupFromUri = viewModel::restoreBackupFromUri,
+                        onClearExerciseCache = viewModel::clearExerciseCache,
                         onClearTodayDailyLogs = viewModel::clearTodayDailyLogs,
+                        onClearPermanentExerciseSwaps = viewModel::clearPermanentExerciseSwaps,
                         onResetAllAppProgress = {
                             viewModel.resetAllAppProgress()
                             onboardingPrefs.edit().putBoolean("profile_accepted", false).apply()
@@ -523,15 +817,156 @@ fun ApexProtocolApp(
                                 viewModel.updateCustomReminder(checkpointId, hour, minute, false)
                             }
                         },
+                        onSetLoudAlarmMode = viewModel::setLoudAlarmMode,
+                        onSetPersistentAlarmNag = viewModel::setPersistentAlarmNagEnabled,
+                        onSetUse24HourClock = viewModel::setUse24HourClock,
+                        onSetAlarmSnoozeMinutes = viewModel::setAlarmSnoozeMinutes,
+                        onSetCustomAlarmTone = viewModel::setCustomAlarmTone,
+                        onSetCustomAlarmAudioFile = viewModel::setCustomAlarmAudioFile,
+                        onSetAlarmSoundSource = viewModel::setAlarmSoundSource,
+                        onSetAlarmDismissMission = viewModel::setAlarmDismissMission,
+                        onSetCoachPersona = viewModel::setCoachPersona,
+                        onSetCoachVoiceGender = viewModel::setCoachVoiceGender,
+                        onPreviewCoachPersona = viewModel::previewCoachPersona,
                         onTestCheckpointAlarm = { checkpoint ->
                             runWithNotificationPermissionIfNeeded {
                                 viewModel.testFireCheckpointDispatch(checkpoint)
                             }
                         },
+                        onScheduleQuickBackgroundTestAlarm = {
+                            runWithNotificationPermissionIfNeeded {
+                                viewModel.scheduleQuickBackgroundTestAlarm(15)
+                            }
+                        },
+                        onOpenProPaywall = {
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall()
+                        },
+                        onOpenProPaywallForFeature = { gate ->
+                            paywallTriggeredFromOnboarding = false
+                            viewModel.openProPaywall(gate)
+                        },
+                        onRestorePurchases = viewModel::restoreBillingPurchases,
                         onRerunFullOnboardingWizard = {
                             onboardingPrefs.edit().putBoolean("profile_accepted", false).apply()
                             hasAcceptedProtocol = false
                         }
+                    )
+                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Global Soft Paywall Overlay (End-of-Onboarding + Settings Upgrade)
+        if (paywallVisible) {
+            com.example.ui.components.ApexProPaywallDialog(
+                userFirstName = uiState.profile.userFirstName,
+                activeTier = uiState.profile.apexPlanTier,
+                billingState = billingState,
+                highlightedFeature = paywallHighlightedFeature,
+                isFromOnboarding = paywallTriggeredFromOnboarding,
+                onSelectPlanAndPurchase = { option ->
+                    val activity = context as? Activity
+                    if (activity != null) {
+                        viewModel.launchBillingPurchase(activity, option)
+                    }
+                },
+                onRestorePurchases = viewModel::restoreBillingPurchases,
+                onDismiss = {
+                    val wasOnboarding = paywallTriggeredFromOnboarding
+                    paywallTriggeredFromOnboarding = false
+                    viewModel.dismissProPaywall(markOnboardingSeen = wasOnboarding)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlobalActiveAudioTopBar(
+    trackTitle: String,
+    onPauseAudio: () -> Unit,
+    onStopAudio: () -> Unit
+) {
+    Surface(
+        color = Color(0xFF0F172A),
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .consumeWindowInsets(WindowInsets.statusBars)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .testTag("global_audio_top_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = "Workout Audio Playing",
+                    tint = Color(0xFF60A5FA),
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "WORKOUT AUDIO PLAYING",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF93C5FD),
+                        letterSpacing = 0.3.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = trackTitle,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                IconButton(
+                    onClick = onPauseAudio,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("btn_global_audio_pause")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Pause,
+                        contentDescription = "Pause workout audio",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onStopAudio,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("btn_global_audio_stop")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Stop workout audio",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -582,12 +1017,12 @@ private fun ApexEngineBottomNavigationDock(
             ) {
                 navItems.forEach { item ->
                     val isSelected = currentRoute == item.route
-                    val activeTint = if (isSelected) Color(0xFF0F172A) else TextSecondarySlate
+                    val activeTint = if (isSelected) TextPrimarySlate else TextSecondarySlate
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 52.dp)
+                            .defaultMinSize(minHeight = 54.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .testTag("nav_dock_${item.tagKey}")
                             .clickable { onSelectRoute(item.route) }
@@ -598,8 +1033,8 @@ private fun ApexEngineBottomNavigationDock(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (isSelected) Color(0xFFEFF3F8) else Color.Transparent)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .background(if (isSelected) SoftPillSurface else Color.Transparent)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -612,15 +1047,82 @@ private fun ApexEngineBottomNavigationDock(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = item.label,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = activeTint,
-                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ApexEngineNavigationRail(
+    currentRoute: String,
+    onSelectRoute: (String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+
+    data class NavRailEntry(
+        val route: String,
+        val tagKey: String,
+        val label: String,
+        val icon: ImageVector
+    )
+
+    val navItems = listOf(
+        NavRailEntry(ApexEngineRoutes.ROUTE_DASHBOARD, "dashboard", strings.navDashboard, Icons.Default.Dashboard),
+        NavRailEntry(ApexEngineRoutes.ROUTE_ACTIVE_SESSION, "workout", strings.navWorkout, Icons.Default.FitnessCenter),
+        NavRailEntry(ApexEngineRoutes.ROUTE_FOOD_GUIDE, "food_guide", strings.navFoodGuide, Icons.Default.Restaurant),
+        NavRailEntry(ApexEngineRoutes.ROUTE_PROGRESS_LEDGER, "progress", strings.navProgress, Icons.Default.BarChart),
+        NavRailEntry(ApexEngineRoutes.ROUTE_SETTINGS_HUB, "settings", strings.navSettings, Icons.Default.Settings)
+    )
+
+    NavigationRail(
+        containerColor = PureWhiteCard,
+        modifier = Modifier
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("apex_tablet_navigation_rail")
+    ) {
+        Spacer(modifier = Modifier.height(12.dp))
+        navItems.forEach { item ->
+            val isSelected = currentRoute == item.route
+            NavigationRailItem(
+                selected = isSelected,
+                onClick = { onSelectRoute(item.route) },
+                icon = {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.label,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = item.label,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = TextPrimarySlate,
+                    selectedTextColor = TextPrimarySlate,
+                    unselectedIconColor = TextSecondarySlate,
+                    unselectedTextColor = TextSecondarySlate,
+                    indicatorColor = SoftPillSurface
+                ),
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
+                    .testTag("nav_dock_${item.tagKey}")
+            )
         }
     }
 }

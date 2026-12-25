@@ -1,6 +1,13 @@
 package com.example.domain
 
 import com.example.data.local.TrainingEnvironment
+import com.example.data.media.ExerciseMediaRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class BodyFocusCategory(
     val id: String,
@@ -211,7 +218,23 @@ object HomeWorkoutCatalog {
                 caloriesKcal = 150,
                 badgeText = "UPPER CHEST",
                 exercises = listOf(
-                    CHALLENGE_DAY_1_PLAN.exercises[0],
+                    HomeExerciseItem(
+                        id = "chest_opener_warmup",
+                        name = "Standing Chest & Posture Opener",
+                        targetDisplay = "00:30",
+                        isTimedSeconds = true,
+                        targetValue = 30,
+                        progressionStageLabel = "1. Warm-Up & Mobility",
+                        animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS,
+                        primaryMuscle = "Chest & Front Shoulders",
+                        formCues = listOf(
+                            "Sweep arms wide at chest height with tall ribs",
+                            "Warm front shoulder capsules smoothly before pressing"
+                        ),
+                        swapAlternativeName = "Dynamic Scapular Back Opener",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    ),
                     HomeExerciseItem(
                         id = "chest_incline_pushup",
                         name = "Incline Push-Ups",
@@ -247,41 +270,71 @@ object HomeWorkoutCatalog {
                         swapAlternativeValue = 10
                     ),
                     HomeExerciseItem(
-                        id = "chest_knee_burnout",
-                        name = "Knee Push-Up Burnout",
-                        targetDisplay = "x12",
+                        id = "chest_decline_burnout",
+                        name = "Decline Push-Ups",
+                        targetDisplay = "x10",
                         isTimedSeconds = false,
-                        targetValue = 12,
-                        progressionStageLabel = "4. Core Burnout / Finisher",
-                        animationType = ExerciseAnimationType.KNEE_PUSH_UPS,
-                        primaryMuscle = "Pectoral Burnout",
+                        targetValue = 10,
+                        progressionStageLabel = "4. Upper-Shelf Finisher",
+                        animationType = ExerciseAnimationType.INCLINE_PUSH_UPS,
+                        primaryMuscle = "Upper Pectorals",
                         formCues = listOf(
-                            "Anchor knees and focus on a 2-second lowering phase",
-                            "Squeeze chest at the top of every rep"
+                            "Elevate feet on low step and lower chest under 2-second control",
+                            "Squeeze upper chest tightly at the top of every rep"
                         ),
-                        swapAlternativeName = "Cable Pec Fly Burnout (Gym)",
+                        swapAlternativeName = "Pec Deck Inner-Chest Fly (Gym)",
                         swapAlternativeTargetDisplay = "x12",
                         swapAlternativeValue = 12
                     ),
-                    CHALLENGE_DAY_1_PLAN.exercises[4]
+                    HomeExerciseItem(
+                        id = "chest_cooldown_stretch",
+                        name = "Overhead Shoulder & Tricep Stretch",
+                        targetDisplay = "00:30",
+                        isTimedSeconds = true,
+                        targetValue = 30,
+                        progressionStageLabel = "5. Cooldown Stretch",
+                        animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS,
+                        primaryMuscle = "Pecs & Front Delts",
+                        formCues = listOf(
+                            "Open chest and shoulders gently while taking slow nasal breaths"
+                        ),
+                        swapAlternativeName = "Spine Cobra Stretch",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    )
                 )
             )
             BodyFocusCategory.ARM -> HomeWorkoutPlan(
                 id = "PLAN_ARM",
                 title = "ARM & TRICEP PROGRESSION",
                 subtitle = "Sculpt triceps, biceps & shoulders",
-                durationMinutes = 12,
-                caloriesKcal = 115,
+                durationMinutes = 13,
+                caloriesKcal = 125,
                 badgeText = "ARMS & SHOULDERS",
                 exercises = listOf(
-                    CHALLENGE_DAY_1_PLAN.exercises[0],
+                    HomeExerciseItem(
+                        id = "arm_warmup_opener",
+                        name = "Dynamic Scapular Back Opener",
+                        targetDisplay = "00:30",
+                        isTimedSeconds = true,
+                        targetValue = 30,
+                        progressionStageLabel = "1. Warm-Up & Tendon Prep",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Shoulders & Elbows",
+                        formCues = listOf(
+                            "Roll shoulders smoothly back and down to warm elbow & shoulder tendons"
+                        ),
+                        swapAlternativeName = "Standing Chest & Posture Opener",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    ),
                     HomeExerciseItem(
                         id = "arm_tricep_dips",
                         name = "Bench Tricep Dips",
                         targetDisplay = "x12",
                         isTimedSeconds = false,
                         targetValue = 12,
-                        progressionStageLabel = "2. Activation / Regression",
+                        progressionStageLabel = "2. Tricep Compound",
                         animationType = ExerciseAnimationType.TRICEP_DIPS,
                         primaryMuscle = "Triceps Brachii",
                         formCues = listOf(
@@ -305,12 +358,42 @@ object HomeWorkoutCatalog {
                             "Keep elbows tucked close to your ribs",
                             "Drive straight up with full arm tension"
                         ),
-                        swapAlternativeName = "EZ-Bar / Dumbbell Curl (Gym)",
-                        swapAlternativeTargetDisplay = "x10",
-                        swapAlternativeValue = 10
+                        swapAlternativeName = "Overhead Cable Tricep Extension (Gym)",
+                        swapAlternativeTargetDisplay = "x12",
+                        swapAlternativeValue = 12
                     ),
-                    CHALLENGE_DAY_1_PLAN.exercises[3],
-                    CHALLENGE_DAY_1_PLAN.exercises[4]
+                    HomeExerciseItem(
+                        id = "arm_doorframe_bicep_row",
+                        name = "Doorframe Bicep-Focus Row",
+                        targetDisplay = "x12",
+                        isTimedSeconds = false,
+                        targetValue = 12,
+                        progressionStageLabel = "4. Bicep & Forearm Finisher",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Biceps & Forearms",
+                        formCues = listOf(
+                            "Pull chest cleanly toward hands while squeezing biceps hard for 1s"
+                        ),
+                        swapAlternativeName = "Incline Dumbbell Curl (Gym)",
+                        swapAlternativeTargetDisplay = "x12",
+                        swapAlternativeValue = 12
+                    ),
+                    HomeExerciseItem(
+                        id = "arm_cooldown_stretch",
+                        name = "Overhead Shoulder & Tricep Stretch",
+                        targetDisplay = "00:30",
+                        isTimedSeconds = true,
+                        targetValue = 30,
+                        progressionStageLabel = "5. Cooldown Stretch",
+                        animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS,
+                        primaryMuscle = "Triceps & Shoulders",
+                        formCues = listOf(
+                            "Lengthen back of arms and shoulders calmly"
+                        ),
+                        swapAlternativeName = "Kneeling Lat & Back Stretch",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    )
                 )
             )
             BodyFocusCategory.LEG -> HomeWorkoutPlan(
@@ -321,14 +404,29 @@ object HomeWorkoutCatalog {
                 caloriesKcal = 175,
                 badgeText = "LOWER BODY",
                 exercises = listOf(
-                    CHALLENGE_DAY_1_PLAN.exercises[0],
+                    HomeExerciseItem(
+                        id = "leg_warmup_squat_opener",
+                        name = "Dynamic Squat Opener",
+                        targetDisplay = "00:35",
+                        isTimedSeconds = true,
+                        targetValue = 35,
+                        progressionStageLabel = "1. Warm-Up & Hip Mobility",
+                        animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS,
+                        primaryMuscle = "Hips, Knees & Ankles",
+                        formCues = listOf(
+                            "Open ankles and hip capsules smoothly before main leg work"
+                        ),
+                        swapAlternativeName = "Low-Impact Step Jacks",
+                        swapAlternativeTargetDisplay = "00:35",
+                        swapAlternativeValue = 35
+                    ),
                     HomeExerciseItem(
                         id = "leg_squats",
                         name = "Bodyweight Squats",
                         targetDisplay = "x15",
                         isTimedSeconds = false,
                         targetValue = 15,
-                        progressionStageLabel = "2. Activation / Regression",
+                        progressionStageLabel = "2. Primary Quad Drive",
                         animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS,
                         primaryMuscle = "Quadriceps & Glutes",
                         formCues = listOf(
@@ -345,7 +443,7 @@ object HomeWorkoutCatalog {
                         targetDisplay = "x12",
                         isTimedSeconds = false,
                         targetValue = 12,
-                        progressionStageLabel = "3. Main Target Movement",
+                        progressionStageLabel = "3. Single-Leg Power",
                         animationType = ExerciseAnimationType.FORWARD_LUNGES,
                         primaryMuscle = "Glutes & Hamstrings",
                         formCues = listOf(
@@ -356,27 +454,87 @@ object HomeWorkoutCatalog {
                         swapAlternativeTargetDisplay = "x12",
                         swapAlternativeValue = 12
                     ),
-                    CHALLENGE_DAY_1_PLAN.exercises[3],
-                    CHALLENGE_DAY_1_PLAN.exercises[4]
+                    HomeExerciseItem(
+                        id = "leg_glute_bridge_finisher",
+                        name = "Floor Glute Bridge",
+                        targetDisplay = "x16",
+                        isTimedSeconds = false,
+                        targetValue = 16,
+                        progressionStageLabel = "4. Posterior Chain Finisher",
+                        animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS,
+                        primaryMuscle = "Glutes & Hamstrings",
+                        formCues = listOf(
+                            "Drive heels down and hold peak glute squeeze 2 full seconds"
+                        ),
+                        swapAlternativeName = "Dumbbell Romanian Deadlift (Gym)",
+                        swapAlternativeTargetDisplay = "x12",
+                        swapAlternativeValue = 12
+                    ),
+                    HomeExerciseItem(
+                        id = "leg_cooldown_hip_stretch",
+                        name = "Runner's Hip Flexor Stretch",
+                        targetDisplay = "00:35",
+                        isTimedSeconds = true,
+                        targetValue = 35,
+                        progressionStageLabel = "5. Cooldown Stretch",
+                        animationType = ExerciseAnimationType.FORWARD_LUNGES,
+                        primaryMuscle = "Hip Flexors & Quads",
+                        formCues = listOf(
+                            "Tuck pelvis gently forward and breathe out deeply"
+                        ),
+                        swapAlternativeName = "Spine Cobra Stretch",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    )
                 )
             )
             BodyFocusCategory.SHOULDER_BACK -> HomeWorkoutPlan(
                 id = "PLAN_SHOULDER_BACK",
                 title = "V-TAPER PROGRESSION",
                 subtitle = "Broaden shoulders & upper back posture",
-                durationMinutes = 14,
-                caloriesKcal = 140,
+                durationMinutes = 15,
+                caloriesKcal = 145,
                 badgeText = "SHOULDER & BACK",
                 exercises = listOf(
-                    CHALLENGE_DAY_1_PLAN.exercises[0],
-                    CHALLENGE_DAY_1_PLAN.exercises[1],
+                    HomeExerciseItem(
+                        id = "sh_warmup_scap",
+                        name = "Dynamic Scapular Back Opener",
+                        targetDisplay = "00:30",
+                        isTimedSeconds = true,
+                        targetValue = 30,
+                        progressionStageLabel = "1. Warm-Up & Scapular Prep",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Upper Back & Rotator Cuff",
+                        formCues = listOf(
+                            "Glide shoulder blades down and back smoothly without shrugging"
+                        ),
+                        swapAlternativeName = "Standing Chest & Posture Opener",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    ),
+                    HomeExerciseItem(
+                        id = "sh_elevated_row",
+                        name = "Elevated Bench Inverted Row",
+                        targetDisplay = "x12",
+                        isTimedSeconds = false,
+                        targetValue = 12,
+                        progressionStageLabel = "2. Upper-Back Thickness",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Lats & Rhomboids",
+                        formCues = listOf(
+                            "Keep body rigid and pull sternum squarely toward bar or table edge"
+                        ),
+                        swapAlternativeName = "Seated Cable Row (Gym)",
+                        swapAlternativeTargetDisplay = "x12",
+                        swapAlternativeValue = 12
+                    ),
                     HomeExerciseItem(
                         id = "sh_pike_press",
                         name = "Pike Shoulder Push-Ups",
                         targetDisplay = "x10",
                         isTimedSeconds = false,
                         targetValue = 10,
-                        progressionStageLabel = "3. Main Target Movement",
+                        progressionStageLabel = "3. Vertical Shoulder Cap",
                         animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS,
                         primaryMuscle = "Deltoids & Upper Back",
                         formCues = listOf(
@@ -387,8 +545,38 @@ object HomeWorkoutCatalog {
                         swapAlternativeTargetDisplay = "x10",
                         swapAlternativeValue = 10
                     ),
-                    CHALLENGE_DAY_1_PLAN.exercises[3],
-                    CHALLENGE_DAY_1_PLAN.exercises[4]
+                    HomeExerciseItem(
+                        id = "sh_doorframe_posture_row",
+                        name = "Doorframe Posture Rows",
+                        targetDisplay = "x14",
+                        isTimedSeconds = false,
+                        targetValue = 14,
+                        progressionStageLabel = "4. Rear-Delt & Lat Finisher",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Rear Delts & Mid-Back",
+                        formCues = listOf(
+                            "Pull elbows wide and squeeze shoulder blades 1 full second"
+                        ),
+                        swapAlternativeName = "Cable Rope Face Pull (Gym)",
+                        swapAlternativeTargetDisplay = "x15",
+                        swapAlternativeValue = 15
+                    ),
+                    HomeExerciseItem(
+                        id = "sh_cooldown_lat_stretch",
+                        name = "Kneeling Lat & Back Stretch",
+                        targetDisplay = "00:35",
+                        isTimedSeconds = true,
+                        targetValue = 35,
+                        progressionStageLabel = "5. Cooldown Stretch",
+                        animationType = ExerciseAnimationType.DOORFRAME_ROW,
+                        primaryMuscle = "Lats & Thoracic Spine",
+                        formCues = listOf(
+                            "Sink hips back and decompress lats with slow deep exhales"
+                        ),
+                        swapAlternativeName = "Overhead Shoulder & Tricep Stretch",
+                        swapAlternativeTargetDisplay = "00:30",
+                        swapAlternativeValue = 30
+                    )
                 )
             )
         }
@@ -1375,10 +1563,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "track_zero_jump_fat_burn",
             title = "Zero-Jump Belly Fat & Sweat (Knee-Safe)",
-            subtitle = "Step jacks, squats, box push-ups & shoulder-tap planks — quiet & joint-safe",
-            durationLabel = "12 MINS",
-            durationMinutes = 12,
-            caloriesKcal = 135,
+            subtitle = "Quiet apartment-safe fat burner: step jacks, glute bridges, box push-ups, rows & core vacuum",
+            durationLabel = "14 MINS",
+            durationMinutes = 14,
+            caloriesKcal = 150,
             iconTag = "ZERO-JUMP BURN",
             badgeColorHex = 0xFF10B981,
             category = SpecialtyTrackCategory.FAT_BURN,
@@ -1396,19 +1584,19 @@ object HomeWorkoutCatalog {
                     setsAndRepsLabel = "00:40",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Step wide left and right with fast overhead arm sweeps — zero jumping.",
+                    formCueSummary = "Step wide left and right with brisk overhead arm sweeps — zero impact on knees.",
                     animationType = ExerciseAnimationType.JUMPING_JACKS
                 ),
                 ApexCoachMovementSpec(
-                    id = "zjf_squats",
+                    id = "zjf_glute_bridge",
                     stationOrder = 2,
-                    name = "Bodyweight Squats",
-                    stationBadge = "2. Metabolic Leg Burn",
-                    targetMusclePill = "Quads & Glutes",
-                    setsAndRepsLabel = "x15",
+                    name = "Floor Glute Bridge March",
+                    stationBadge = "2. Knee-Safe Lower Burn",
+                    targetMusclePill = "Glutes & Hamstrings",
+                    setsAndRepsLabel = "x16",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Sit hips back smoothly and stand tall.",
+                    formCueSummary = "Drive hips tall and march heels calmly — zero knee torque while firing large leg muscles.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
@@ -1424,28 +1612,40 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.INCLINE_PUSH_UPS
                 ),
                 ApexCoachMovementSpec(
-                    id = "zjf_tap_plank",
+                    id = "zjf_door_rows",
                     stationOrder = 4,
-                    name = "Plank Shoulder Taps",
-                    stationBadge = "4. Core Sweat Finisher",
-                    targetMusclePill = "Core & Waist",
+                    name = "Doorframe Rows",
+                    stationBadge = "4. Back & Posture Engine",
+                    targetMusclePill = "Lats & Upper Back",
                     setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Brace stomach tight while alternating controlled shoulder taps.",
+                    formCueSummary = "Pull sternum forward with zero jumping to elevate metabolic burn.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                ),
+                ApexCoachMovementSpec(
+                    id = "zjf_vacuum_plank",
+                    stationOrder = 5,
+                    name = "Stomach Vacuum Plank",
+                    stationBadge = "5. Flat-Waist Finisher",
+                    targetMusclePill = "Deep Waistline",
+                    setsAndRepsLabel = "00:40",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Draw navel tightly toward spine while keeping steady nasal breathing.",
                     animationType = ExerciseAnimationType.PLANK_HOLD
                 ),
                 ApexCoachMovementSpec(
                     id = "zjf_stretch",
-                    stationOrder = 5,
-                    name = "Cobra Stretch",
-                    stationBadge = "5. Stretch",
-                    targetMusclePill = "Spine & Waist",
-                    setsAndRepsLabel = "00:30",
+                    stationOrder = 6,
+                    name = "Runner's Hip Flexor Stretch",
+                    stationBadge = "6. Cooldown Stretch",
+                    targetMusclePill = "Hips & Spine",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Slow deep breaths to cool down smoothly.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Slow deep breaths to open hips and cool down smoothly.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
                 )
             )
         ),
@@ -1529,10 +1729,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "track_raw_strength",
             title = "Full-Body Compound Strength (Gym)",
-            subtitle = "Heavy 8-rep incline press, cable rows, pause goblet squats & core brace",
-            durationLabel = "16 MINS",
-            durationMinutes = 16,
-            caloriesKcal = 165,
+            subtitle = "Heavy gym anchors: 45° sled leg press, machine chest press, wide pulldowns, overhead press & cable abs",
+            durationLabel = "18 MINS",
+            durationMinutes = 18,
+            caloriesKcal = 185,
             iconTag = "RAW STRENGTH",
             badgeColorHex = 0xFFDC2626,
             category = SpecialtyTrackCategory.STRENGTH_GRIP,
@@ -1550,64 +1750,76 @@ object HomeWorkoutCatalog {
                     setsAndRepsLabel = "x10",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Prime hips, knees, and core bracing before heavy sets.",
+                    formCueSummary = "Prime hips, knees, and core bracing before heavy gym sets.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
-                    id = "str_heavy_press",
+                    id = "str_heavy_legpress",
                     stationOrder = 2,
-                    name = "Incline Dumbbell Press",
-                    stationBadge = "2. Heavy Upper Push",
-                    targetMusclePill = "Chest & Shoulders",
+                    name = "45° Sled Leg Press",
+                    stationBadge = "2. Heavy Lower Compound",
+                    targetMusclePill = "Quads & Glutes",
                     setsAndRepsLabel = "x8",
                     totalSets = 4,
-                    defaultLoadKg = 24f,
-                    formCueSummary = "Pause 1s at chest stretch, then drive forcefully overhead.",
+                    defaultLoadKg = 90f,
+                    formCueSummary = "Lower sled smoothly to 90° knees and drive powerfully without locking joints.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
+                ),
+                ApexCoachMovementSpec(
+                    id = "str_heavy_chest_press",
+                    stationOrder = 3,
+                    name = "Machine Chest Press",
+                    stationBadge = "3. Heavy Horizontal Push",
+                    targetMusclePill = "Full Chest & Triceps",
+                    setsAndRepsLabel = "x8",
+                    totalSets = 4,
+                    defaultLoadKg = 55f,
+                    formCueSummary = "Pin shoulder blades into pad and press explosively through full chest range.",
                     animationType = ExerciseAnimationType.INCLINE_DB_PRESS
                 ),
                 ApexCoachMovementSpec(
-                    id = "str_heavy_pull",
-                    stationOrder = 3,
-                    name = "Seated Cable Row",
-                    stationBadge = "3. Heavy Upper Pull",
-                    targetMusclePill = "Back & Biceps",
+                    id = "str_heavy_pulldown",
+                    stationOrder = 4,
+                    name = "Wide-Grip Lat Pulldown",
+                    stationBadge = "4. Heavy Vertical Pull",
+                    targetMusclePill = "Lats & Upper Back",
                     setsAndRepsLabel = "x8",
                     totalSets = 4,
-                    defaultLoadKg = 50f,
-                    formCueSummary = "Pull elbows back and pinch shoulder blades hard for 1s.",
-                    animationType = ExerciseAnimationType.SEATED_CABLE_ROW
+                    defaultLoadKg = 55f,
+                    formCueSummary = "Drive elbows straight down toward hips with zero lower-back swing.",
+                    animationType = ExerciseAnimationType.LAT_PULLDOWN
                 ),
                 ApexCoachMovementSpec(
-                    id = "str_pause_squat",
-                    stationOrder = 4,
-                    name = "Goblet Squat",
-                    stationBadge = "4. Pause Leg Strength",
-                    targetMusclePill = "Quads & Glutes",
-                    setsAndRepsLabel = "x10",
-                    totalSets = 4,
-                    defaultLoadKg = 26f,
-                    formCueSummary = "Sit to parallel, pause 1s, and drive tall through mid-foot.",
-                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
-                ),
-                ApexCoachMovementSpec(
-                    id = "str_core_armor",
+                    id = "str_heavy_ohp",
                     stationOrder = 5,
-                    name = "Forearm Plank",
-                    stationBadge = "5. Core Bracing",
-                    targetMusclePill = "Abs & Core",
-                    setsAndRepsLabel = "00:45",
+                    name = "Seated Dumbbell Shoulder Press",
+                    stationBadge = "5. Overhead Strength",
+                    targetMusclePill = "Shoulders & Triceps",
+                    setsAndRepsLabel = "x8",
                     totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Brace abs and glutes like taking a punch.",
-                    animationType = ExerciseAnimationType.PLANK_HOLD
+                    defaultLoadKg = 16f,
+                    formCueSummary = "Brace ribs down and drive dumbbells cleanly overhead.",
+                    animationType = ExerciseAnimationType.CABLE_LATERAL_RAISE
+                ),
+                ApexCoachMovementSpec(
+                    id = "str_cable_crunch",
+                    stationOrder = 6,
+                    name = "Kneeling Cable Rope Crunch",
+                    stationBadge = "6. Weighted Core Power",
+                    targetMusclePill = "Abs & Trunk Stability",
+                    setsAndRepsLabel = "x12",
+                    totalSets = 3,
+                    defaultLoadKg = 30f,
+                    formCueSummary = "Flex spine cleanly under heavy cable load to fortify trunk strength.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "str_stretch",
-                    stationOrder = 6,
+                    stationOrder = 7,
                     name = "Kneeling Lat & Back Stretch",
-                    stationBadge = "6. Stretch",
+                    stationBadge = "7. Stretch",
                     targetMusclePill = "Spine & Lats",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Decompress spine after heavy compound loading.",
@@ -1708,91 +1920,115 @@ object HomeWorkoutCatalog {
         ),
         QuickStrikeWorkout(
             id = "track_gym_calisthenics_hybrid",
-            title = "Stage 2: 14-Day Pull-Up, Dip & Handstand Challenge",
-            subtitle = "Strict pull-ups, parallel dips, hanging leg raises & wall handstand practice across 14 days",
-            durationLabel = "15 MINS",
-            durationMinutes = 15,
-            caloriesKcal = 165,
-            iconTag = "STAGE 2 • 14-DAY BARS",
+            title = "Stage 2: 14-Day Intermediate Calisthenics & Bar Control",
+            subtitle = "Complete intermediate calisthenics pack: parallel dips, archer push-ups, chest-to-bar rows, wall handstands, hanging raises & single-leg squats",
+            durationLabel = "18 MINS",
+            durationMinutes = 18,
+            caloriesKcal = 185,
+            iconTag = "STAGE 2 • CALISTHENICS",
             badgeColorHex = 0xFF1D4ED8,
             category = SpecialtyTrackCategory.CALISTHENICS,
             equipmentMode = PackEquipmentMode.ANYWHERE_MAT,
             goalFocus = PackGoalFocus.CALISTHENICS_CONTROL,
-            audienceTag = "Men & Women • 14-Day Intermediate Bar & Handstand Challenge",
+            audienceTag = "Men & Women • 14-Day Intermediate Calisthenics Progression",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_3_athletic", "goal_4_power_mass"),
             challengeDays = 14,
-            expectedResultsTimeline = "Days 1–7 scapular & wall stack • Day 14: strict bar pull-ups, crisp dips & 30s wall handstand",
+            expectedResultsTimeline = "Days 1–7 bar dips, archer leverage & wall handstand • Day 14: full intermediate calisthenics mastery",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "gch_warmup",
                     stationOrder = 1,
-                    name = "Dynamic Scapular Back Opener",
+                    name = "Scapular & Wrist Prep Opener",
                     stationBadge = "1. Warm-Up",
                     targetMusclePill = "Scapula & Wrists",
                     setsAndRepsLabel = "x12",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Prime shoulder blades and wrists before pull-ups, dips, and handstands.",
+                    formCueSummary = "Mobilize shoulder blades, elbows, and wrists before intermediate calisthenics.",
                     animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
-                    id = "gch_pullup",
-                    stationOrder = 2,
-                    name = "Strict Bar Pull-Ups",
-                    stationBadge = "2. Vertical Bar Pull",
-                    targetMusclePill = "Lats, Biceps & Grip",
-                    setsAndRepsLabel = "x8",
-                    totalSets = 4,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Pull collarbones toward bar from a clean dead hang with zero leg swing.",
-                    animationType = ExerciseAnimationType.LAT_PULLDOWN
-                ),
-                ApexCoachMovementSpec(
                     id = "gch_dip",
-                    stationOrder = 3,
+                    stationOrder = 2,
                     name = "Parallel Bar Dips",
-                    stationBadge = "3. Straight-Arm Lockout",
+                    stationBadge = "2. Bar Dip Strength",
                     targetMusclePill = "Chest, Front Delts & Triceps",
                     setsAndRepsLabel = "x10",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lower to 90° elbows and press to full depressed-shoulder lockout.",
+                    formCueSummary = "Lower smoothly to 90° elbows and press to full depressed-shoulder lockout.",
                     animationType = ExerciseAnimationType.TRICEP_DIPS
                 ),
                 ApexCoachMovementSpec(
-                    id = "gch_knee_raise",
-                    stationOrder = 4,
-                    name = "Hanging Leg & Knee Raises",
-                    stationBadge = "4. Hanging Core Compression",
-                    targetMusclePill = "Lower Abs & Hip Flexors",
-                    setsAndRepsLabel = "x12",
+                    id = "gch_archer_pushup",
+                    stationOrder = 3,
+                    name = "Archer & Decline Push-Ups",
+                    stationBadge = "3. Unilateral Push Leverage",
+                    targetMusclePill = "Upper Chest & Straight-Arm Strength",
+                    setsAndRepsLabel = "x10",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Curl pelvis upward with zero swinging to build L-sit & lever core power.",
-                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                    formCueSummary = "Shift weight over the working arm with elevated leverage to build one-arm push power.",
+                    animationType = ExerciseAnimationType.INCLINE_PUSH_UPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "gch_bar_row",
+                    stationOrder = 4,
+                    name = "Chest-to-Bar Inverted Rows",
+                    stationBadge = "4. Horizontal Bar Pull",
+                    targetMusclePill = "Lats, Mid-Back & Grip",
+                    setsAndRepsLabel = "x12",
+                    totalSets = 4,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Keep hips rigid in a straight hollow line and pull chest all the way to the bar.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
                     id = "gch_handstand",
                     stationOrder = 5,
-                    name = "Wall Handstand Practice Press",
-                    stationBadge = "5. Handstand Inversion",
+                    name = "Wall Handstand Hold & Press",
+                    stationBadge = "5. Overhead Inversion",
                     targetMusclePill = "Shoulders, Balance & Core",
-                    setsAndRepsLabel = "x8",
+                    setsAndRepsLabel = "00:30",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Stack hips high over shoulders (pike or feet on wall) and push the floor tall.",
+                    formCueSummary = "Stack hips directly over shoulders against wall or high pike and push tall through palms.",
                     animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
                 ),
                 ApexCoachMovementSpec(
-                    id = "gch_stretch",
+                    id = "gch_knee_raise",
                     stationOrder = 6,
+                    name = "Hanging Leg & Knee Raises",
+                    stationBadge = "6. Core Compression",
+                    targetMusclePill = "Lower Abs & Hip Flexors",
+                    setsAndRepsLabel = "x12",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Curl pelvis cleanly toward ribs with zero momentum to prep for L-sits & levers.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                ),
+                ApexCoachMovementSpec(
+                    id = "gch_bulgarian_squat",
+                    stationOrder = 7,
+                    name = "Bulgarian Single-Leg Squat Prep",
+                    stationBadge = "7. Pistol Squat Bridge",
+                    targetMusclePill = "Quads, Glutes & Ankle Balance",
+                    setsAndRepsLabel = "x10",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Control single-leg depth cleanly to bridge from bodyweight squats to pistol squats.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                ),
+                ApexCoachMovementSpec(
+                    id = "gch_stretch",
+                    stationOrder = 8,
                     name = "Overhead Shoulder & Tricep Stretch",
-                    stationBadge = "6. Cooldown Stretch",
+                    stationBadge = "8. Cooldown Stretch",
                     targetMusclePill = "Shoulders & Lats",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Decompress shoulders and triceps calmly after bar and inversion sets.",
+                    formCueSummary = "Decompress shoulders, lats, and triceps calmly after full intermediate bar work.",
                     animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
                 )
             )
@@ -1994,10 +2230,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "track_calisthenics_fat_burn_flow",
             title = "Athletic Calisthenics Shred & Stamina",
-            subtitle = "Bodyweight squats, close-grip push-ups, walking lunges & shoulder-tap planks",
-            durationLabel = "13 MINS",
-            durationMinutes = 13,
-            caloriesKcal = 150,
+            subtitle = "Pure bodyweight athletic flow: pike presses, elevated bar rows, split squats, bench dips & straight-leg raises",
+            durationLabel = "15 MINS",
+            durationMinutes = 15,
+            caloriesKcal = 170,
             iconTag = "CALISTHENICS SHRED",
             badgeColorHex = 0xFF10B981,
             category = SpecialtyTrackCategory.CALISTHENICS,
@@ -2009,74 +2245,86 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "cfb_warmup",
                     stationOrder = 1,
-                    name = "Low-Impact Step Jacks",
+                    name = "Thoracic Pike-to-Cobra Flow",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Heart & Joints",
-                    setsAndRepsLabel = "00:35",
+                    targetMusclePill = "Spine, Wrists & Hips",
+                    setsAndRepsLabel = "x10",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Crisp rhythmic step-outs to warm shoulders, hips, and heart rate.",
-                    animationType = ExerciseAnimationType.JUMPING_JACKS
+                    formCueSummary = "Flow smoothly between inverted pike and chest lift to wake up full-body calisthenics chains.",
+                    animationType = ExerciseAnimationType.COBRA_STRETCH
                 ),
                 ApexCoachMovementSpec(
-                    id = "cfb_squats",
+                    id = "cfb_pike_press",
                     stationOrder = 2,
-                    name = "Bodyweight Squats",
-                    stationBadge = "2. Lower-Body Burn",
-                    targetMusclePill = "Quads & Glutes",
-                    setsAndRepsLabel = "x16",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Smooth unbroken bodyweight squats driving tall through heels.",
-                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
-                ),
-                ApexCoachMovementSpec(
-                    id = "cfb_close_push",
-                    stationOrder = 3,
-                    name = "Close-Grip Push-Ups",
-                    stationBadge = "3. Upper Push & Triceps",
-                    targetMusclePill = "Chest & Triceps",
+                    name = "Pike Shoulder Push-Ups",
+                    stationBadge = "2. Inverted Shoulder Burn",
+                    targetMusclePill = "Delts & Upper Chest",
                     setsAndRepsLabel = "x10",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Tuck elbows close to ribs for crisp upper-body calisthenics tone.",
-                    animationType = ExerciseAnimationType.STANDARD_PUSH_UPS
+                    formCueSummary = "Keep hips high and press smoothly to sculpt lean athletic shoulders.",
+                    animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
                 ),
                 ApexCoachMovementSpec(
-                    id = "cfb_lunges",
+                    id = "cfb_inv_row",
+                    stationOrder = 3,
+                    name = "Elevated Bench Inverted Row",
+                    stationBadge = "3. Bodyweight Pull Engine",
+                    targetMusclePill = "Lats & Upper Back",
+                    setsAndRepsLabel = "x12",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Keep core rigid and pull chest cleanly to bar or sturdy table edge.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                ),
+                ApexCoachMovementSpec(
+                    id = "cfb_split_squats",
                     stationOrder = 4,
-                    name = "Walking Lunges",
-                    stationBadge = "4. Athletic Stride Burn",
-                    targetMusclePill = "Legs & Glutes",
+                    name = "Split Squats",
+                    stationBadge = "4. Unilateral Leg Torch",
+                    targetMusclePill = "Quads & Glutes",
                     setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Keep chest proud and step smoothly for athletic leg conditioning.",
+                    formCueSummary = "Unbroken single-leg drive to keep heart rate elevated and torch calories.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "cfb_taps",
+                    id = "cfb_bench_dips",
                     stationOrder = 5,
-                    name = "Plank Shoulder Taps",
-                    stationBadge = "5. Core Control Finisher",
-                    targetMusclePill = "Core & Waist",
-                    setsAndRepsLabel = "x16",
+                    name = "Bench Tricep Dips",
+                    stationBadge = "5. Arm & Shoulder Finisher",
+                    targetMusclePill = "Triceps & Front Delts",
+                    setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lock hips completely still while tapping opposite shoulders.",
-                    animationType = ExerciseAnimationType.PLANK_HOLD
+                    formCueSummary = "Slide back close to bench edge and drive smoothly to lockout.",
+                    animationType = ExerciseAnimationType.TRICEP_DIPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "cfb_leg_raises",
+                    stationOrder = 6,
+                    name = "Lying Straight-Leg Raises",
+                    stationBadge = "6. Lower-Ab Compression",
+                    targetMusclePill = "Lower Abs & Hip Flexors",
+                    setsAndRepsLabel = "x14",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Glue lower back to floor and control straight legs down slowly.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "cfb_stretch",
-                    stationOrder = 6,
-                    name = "Runner's Hip Flexor Stretch",
-                    stationBadge = "6. Cooldown Stretch",
-                    targetMusclePill = "Hip Flexors",
-                    setsAndRepsLabel = "00:30",
+                    stationOrder = 7,
+                    name = "Kneeling Lat & Back Stretch",
+                    stationBadge = "7. Cooldown Stretch",
+                    targetMusclePill = "Lats & Spine",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Slow deep breaths to open hips and bring heart rate down.",
-                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                    formCueSummary = "Long slow exhales to decompress shoulders and lats.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 )
             )
         ),
@@ -2250,46 +2498,58 @@ object HomeWorkoutCatalog {
             recommendedGoalIds = setOf("goal_1_fat_loss", "goal_3_athletic"),
             exercises = listOf(
                 ApexCoachMovementSpec(
-                    id = "gas_warmup_jacks",
+                    id = "gas_warmup_squat",
                     stationOrder = 1,
-                    name = "Jumping Jacks",
+                    name = "Dynamic Squat Opener",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Heart & Lungs",
-                    setsAndRepsLabel = "00:35",
+                    targetMusclePill = "Hips, Knees & Heart Prep",
+                    setsAndRepsLabel = "00:40",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Light springy rhythm to open lungs and warm joints.",
-                    animationType = ExerciseAnimationType.JUMPING_JACKS
+                    formCueSummary = "Smooth controlled half-squats opening hips, ankles and circulation.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "gas_goblet_squat",
                     stationOrder = 2,
                     name = "Dumbbell Goblet Squat",
-                    stationBadge = "2. Lower Stamina",
+                    stationBadge = "2. Lower Stamina Engine",
                     targetMusclePill = "Legs & Lungs",
                     setsAndRepsLabel = "x15",
                     totalSets = 3,
-                    defaultLoadKg = 14f,
+                    defaultLoadKg = 16f,
                     formCueSummary = "Continuous smooth reps with steady nasal-to-mouth breathing.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "gas_db_row",
                     stationOrder = 3,
-                    name = "One-Arm Dumbbell Row",
+                    name = "Seated Cable Row",
                     stationBadge = "3. Upper Stamina Pull",
-                    targetMusclePill = "Back & Posture",
+                    targetMusclePill = "Back & Aerobic Output",
                     setsAndRepsLabel = "x14",
                     totalSets = 3,
-                    defaultLoadKg = 14f,
-                    formCueSummary = "Brisk controlled rows keeping heart rate in the aerobic zone.",
+                    defaultLoadKg = 34f,
+                    formCueSummary = "Brisk controlled rows shunting blood from legs to upper body.",
                     animationType = ExerciseAnimationType.SEATED_CABLE_ROW
                 ),
                 ApexCoachMovementSpec(
-                    id = "gas_rev_lunge",
+                    id = "gas_incline_press",
                     stationOrder = 4,
+                    name = "30° Incline Dumbbell Press",
+                    stationBadge = "4. Upper Push Stamina",
+                    targetMusclePill = "Chest & Shoulders",
+                    setsAndRepsLabel = "x14",
+                    totalSets = 3,
+                    defaultLoadKg = 14f,
+                    formCueSummary = "Smooth full-range pressing paired with disciplined 45s recovery.",
+                    animationType = ExerciseAnimationType.INCLINE_DB_PRESS
+                ),
+                ApexCoachMovementSpec(
+                    id = "gas_rev_lunge",
+                    stationOrder = 5,
                     name = "Dumbbell Reverse Lunges",
-                    stationBadge = "4. Stride Endurance",
+                    stationBadge = "5. Stride Endurance",
                     targetMusclePill = "Glutes & Quads",
                     setsAndRepsLabel = "x14",
                     totalSets = 3,
@@ -2299,9 +2559,9 @@ object HomeWorkoutCatalog {
                 ),
                 ApexCoachMovementSpec(
                     id = "gas_shoulder_taps",
-                    stationOrder = 5,
+                    stationOrder = 6,
                     name = "Plank Shoulder Taps",
-                    stationBadge = "5. Core Conditioning",
+                    stationBadge = "6. Core Conditioning",
                     targetMusclePill = "Core & Stamina",
                     setsAndRepsLabel = "00:40",
                     totalSets = 3,
@@ -2311,14 +2571,14 @@ object HomeWorkoutCatalog {
                 ),
                 ApexCoachMovementSpec(
                     id = "gas_stretch",
-                    stationOrder = 6,
+                    stationOrder = 7,
                     name = "Runner's Hip Flexor Stretch",
-                    stationBadge = "6. Cooldown Stretch",
+                    stationBadge = "7. Cooldown Stretch",
                     targetMusclePill = "Hips & Breathing",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:40",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Slow 4-second exhales to bring heart rate down smoothly.",
+                    formCueSummary = "Slow 5-second exhales to bring heart rate down smoothly.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 )
             )
@@ -2587,7 +2847,7 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_7d_fat_ignition",
             title = "7-Day Intensive Belly-Bloat & Sweat Kickstart",
-            subtitle = "Fast metabolic squats, incline presses, shoulder-tap planks & waist tightening to drop bloat in 1 week",
+            subtitle = "7-day bloat & sweat flush: step jacks, dynamic squat openers, wall presses, pelvic reverse crunches & shoulder taps",
             durationLabel = "12 MINS",
             durationMinutes = 12,
             caloriesKcal = 145,
@@ -2599,49 +2859,61 @@ object HomeWorkoutCatalog {
             audienceTag = "Men & Women • 7-Day Fast Sweat & Bloat Kickstart",
             recommendedGoalIds = setOf("goal_1_fat_loss", "goal_3_athletic"),
             challengeDays = 7,
-            expectedResultsTimeline = "7 days: shed excess water bloat, wake up metabolism & feel lighter around the waist",
+            expectedResultsTimeline = "7 days: kickstarts daily movement habits, reduces water retention & builds momentum (real fat loss takes 4–8+ weeks)",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "c7_fi_jacks",
                     stationOrder = 1,
-                    name = "Jumping Jacks",
+                    name = "Low-Impact Step Jacks",
                     stationBadge = "1. Metabolic Ignition",
                     targetMusclePill = "Full Body Sweat",
                     setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Crisp rhythmic bounce to spike heart rate and sweat fast.",
+                    formCueSummary = "Crisp rhythmic step-outs to spike heart rate and sweat fast with happy knees.",
                     animationType = ExerciseAnimationType.JUMPING_JACKS
                 ),
                 ApexCoachMovementSpec(
                     id = "c7_fi_squats",
                     stationOrder = 2,
-                    name = "Bodyweight Squats",
-                    stationBadge = "2. Calorie Engine",
-                    targetMusclePill = "Legs & Glutes",
+                    name = "Dynamic Squat Opener",
+                    stationBadge = "2. Lower-Body Flush",
+                    targetMusclePill = "Legs & Hips",
                     setsAndRepsLabel = "x16",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Drive fast and clean through heels to fire your largest calorie-burning muscles.",
+                    formCueSummary = "Fluid tempo squats to fire large calorie-burning leg muscles without joint shock.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
-                    id = "c7_fi_incline",
+                    id = "c7_fi_wall_push",
                     stationOrder = 3,
-                    name = "Incline Push-Ups",
-                    stationBadge = "3. Upper-Body Burn",
+                    name = "Wall Push-Ups",
+                    stationBadge = "3. High-Tempo Upper Burn",
                     targetMusclePill = "Chest, Arms & Core",
-                    setsAndRepsLabel = "x14",
+                    setsAndRepsLabel = "x16",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Keep abs locked tight and press briskly without hip sag.",
+                    formCueSummary = "Keep abs locked tight and press briskly to maintain continuous calorie output.",
                     animationType = ExerciseAnimationType.INCLINE_PUSH_UPS
                 ),
                 ApexCoachMovementSpec(
-                    id = "c7_fi_taps",
+                    id = "c7_fi_rev_crunch",
                     stationOrder = 4,
+                    name = "Lying Pelvic Reverse Crunches",
+                    stationBadge = "4. Lower-Belly De-Bloat",
+                    targetMusclePill = "Lower Abs",
+                    setsAndRepsLabel = "x15",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Exhale all air at top pelvic curl to flush lower-belly tightness.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                ),
+                ApexCoachMovementSpec(
+                    id = "c7_fi_taps",
+                    stationOrder = 5,
                     name = "Plank Shoulder Taps",
-                    stationBadge = "4. Waist & Oblique Torch",
+                    stationBadge = "5. Waist & Oblique Torch",
                     targetMusclePill = "Waist & Core",
                     setsAndRepsLabel = "x16",
                     totalSets = 3,
@@ -2650,21 +2922,9 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.PLANK_HOLD
                 ),
                 ApexCoachMovementSpec(
-                    id = "c7_fi_rev_crunch",
-                    stationOrder = 5,
-                    name = "Reverse Crunches",
-                    stationBadge = "5. Lower-Belly Finish",
-                    targetMusclePill = "Lower Abs",
-                    setsAndRepsLabel = "x14",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Exhale hard at top knee tuck to flatten lower stomach.",
-                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
-                ),
-                ApexCoachMovementSpec(
                     id = "c7_fi_cobra",
                     stationOrder = 6,
-                    name = "Cobra Stretch",
+                    name = "Cobra Abdominal Stretch",
                     stationBadge = "6. Cooldown",
                     targetMusclePill = "Spine & Waist",
                     setsAndRepsLabel = "00:30",
@@ -2678,10 +2938,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_14d_fat_burnout",
             title = "14-Day Intensive Fat Burnout & Waist Torch",
-            subtitle = "2-week high-tempo full-body calorie furnace: walking lunges, push-ups, rows & core vacuum lock",
+            subtitle = "2-week high-tempo calorie furnace: star jumps, walking lunges, decline push-ups, inverted rows & hanging knee raises",
             durationLabel = "15 MINS",
             durationMinutes = 15,
-            caloriesKcal = 175,
+            caloriesKcal = 180,
             iconTag = "14-DAY FAT BURNOUT",
             badgeColorHex = 0xFFDC2626,
             category = SpecialtyTrackCategory.CHALLENGES,
@@ -2690,18 +2950,18 @@ object HomeWorkoutCatalog {
             audienceTag = "Men & Women • 14-Day High-Tempo Fat Burnout",
             recommendedGoalIds = setOf("goal_1_fat_loss", "goal_3_athletic"),
             challengeDays = 14,
-            expectedResultsTimeline = "14 days: –1 to 2 kg real fat loss, noticeably tighter upper stomach & stronger cardio",
+            expectedResultsTimeline = "14 days: ~0.5–1.5 kg fat loss when paired with a calorie deficit, plus stronger cardio & core control",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "c14_fb_warmup",
                     stationOrder = 1,
-                    name = "Low-Impact Step Jacks",
+                    name = "Star-Jump Cardio Bursts",
                     stationBadge = "1. Pulse Ignition",
-                    targetMusclePill = "Heart & Joints",
+                    targetMusclePill = "Heart & Full Body",
                     setsAndRepsLabel = "00:40",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Fast rhythmic step-outs to push heart rate into the fat-oxidation zone.",
+                    formCueSummary = "Explosive star jumps or brisk step-outs to drive pulse into fat-oxidation zone.",
                     animationType = ExerciseAnimationType.JUMPING_JACKS
                 ),
                 ApexCoachMovementSpec(
@@ -2710,7 +2970,7 @@ object HomeWorkoutCatalog {
                     name = "Walking Lunges",
                     stationBadge = "2. Lower-Body Furnace",
                     targetMusclePill = "Quads & Glutes",
-                    setsAndRepsLabel = "x14",
+                    setsAndRepsLabel = "x16",
                     totalSets = 4,
                     defaultLoadKg = 0f,
                     formCueSummary = "Long athletic strides that torch 3× more calories than floor crunches.",
@@ -2719,38 +2979,38 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "c14_fb_pushup",
                     stationOrder = 3,
-                    name = "Push-Ups",
-                    stationBadge = "3. Upper Push Density",
-                    targetMusclePill = "Chest, Shoulders & Arms",
+                    name = "Decline Push-Ups",
+                    stationBadge = "3. Upper Push Intensity",
+                    targetMusclePill = "Upper Chest & Shoulders",
                     setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Protect lean upper-body tone while stripping midsection fat.",
-                    animationType = ExerciseAnimationType.STANDARD_PUSH_UPS
+                    formCueSummary = "Elevate toes slightly to protect upper-chest fullness while stripping midsection fat.",
+                    animationType = ExerciseAnimationType.INCLINE_PUSH_UPS
                 ),
                 ApexCoachMovementSpec(
                     id = "c14_fb_row",
                     stationOrder = 4,
-                    name = "Doorframe Rows",
-                    stationBadge = "4. Posture & Back Burn",
+                    name = "Elevated Bench Inverted Row",
+                    stationBadge = "4. Back & Metabolic Pull",
                     targetMusclePill = "Lats & Mid-Back",
                     setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Pull chest tall and squeeze shoulder blades 1s on every rep.",
+                    formCueSummary = "Pull chest cleanly to bar or sturdy table edge and squeeze shoulder blades 1s.",
                     animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
-                    id = "c14_fb_vacuum",
+                    id = "c14_fb_knee_raise",
                     stationOrder = 5,
-                    name = "Core Vacuum Plank Hold",
-                    stationBadge = "5. Waist Corset Lock",
-                    targetMusclePill = "Deep Waistline",
-                    setsAndRepsLabel = "00:40",
+                    name = "Hanging Knee Raises",
+                    stationBadge = "5. Lower-Waist Torch",
+                    targetMusclePill = "Lower Abs & Core",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Draw navel inward toward spine while holding a rock-solid plank.",
-                    animationType = ExerciseAnimationType.PLANK_HOLD
+                    formCueSummary = "Curl pelvis upward under control without swinging legs.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "c14_fb_stretch",
@@ -2758,7 +3018,7 @@ object HomeWorkoutCatalog {
                     name = "Runner's Hip Flexor Stretch",
                     stationBadge = "6. Cooldown",
                     targetMusclePill = "Hips & Spine",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Open tight hips and slow your breathing cleanly.",
@@ -2769,10 +3029,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_21d_waist_shred",
             title = "21-Day Relentless Belly-Fat Shred & Core Cut",
-            subtitle = "3-week metabolic escalation: split squats, close-grip presses, leg raises & plank burnouts",
+            subtitle = "3-week metabolic escalation: crisp jumping jacks, Bulgarian split squats, close-grip push-ups, leg raises & vacuum lock",
             durationLabel = "16 MINS",
             durationMinutes = 16,
-            caloriesKcal = 185,
+            caloriesKcal = 190,
             iconTag = "21-DAY WAIST SHRED",
             badgeColorHex = 0xFFB91C1C,
             category = SpecialtyTrackCategory.CHALLENGES,
@@ -2786,10 +3046,10 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "c21_ws_jacks",
                     stationOrder = 1,
-                    name = "Jumping Jacks",
+                    name = "Crisp Jumping Jacks",
                     stationBadge = "1. Cardio Ramp",
                     targetMusclePill = "Heart & Calves",
-                    setsAndRepsLabel = "00:40",
+                    setsAndRepsLabel = "00:45",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Elevate core temperature and prime ankle spring.",
@@ -2798,13 +3058,13 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "c21_ws_split",
                     stationOrder = 2,
-                    name = "Split Squats",
-                    stationBadge = "2. High-Output Legs",
+                    name = "Bulgarian Split Squats",
+                    stationBadge = "2. High-Output Single-Leg",
                     targetMusclePill = "Quads & Glutes",
                     setsAndRepsLabel = "x12",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Deep single-leg drive maximizes calorie expenditure per minute.",
+                    formCueSummary = "Deep rear-foot-elevated drive maximizes calorie expenditure per minute.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
@@ -2832,28 +3092,28 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
-                    id = "c21_ws_plank",
+                    id = "c21_ws_vacuum",
                     stationOrder = 5,
-                    name = "Forearm Plank Hold",
-                    stationBadge = "5. Core Finisher",
-                    targetMusclePill = "360° Waist Wall",
+                    name = "Core Vacuum Plank Hold",
+                    stationBadge = "5. Waist Corset Finisher",
+                    targetMusclePill = "Deep Transverse Waist",
                     setsAndRepsLabel = "00:45",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Total-body brace from shoulders to heels.",
+                    formCueSummary = "Draw navel tightly toward spine while maintaining rock-solid plank tension.",
                     animationType = ExerciseAnimationType.PLANK_HOLD
                 ),
                 ApexCoachMovementSpec(
-                    id = "c21_ws_cobra",
+                    id = "c21_ws_stretch",
                     stationOrder = 6,
-                    name = "Cobra Stretch",
+                    name = "Overhead Shoulder & Tricep Stretch",
                     stationBadge = "6. Cooldown",
-                    targetMusclePill = "Abs & Spine",
-                    setsAndRepsLabel = "00:30",
+                    targetMusclePill = "Shoulders & Core Line",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lengthen abdominal wall with calm exhales.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Lengthen upper torso and arms with calm nasal exhales.",
+                    animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
                 )
             )
         ),
@@ -3121,10 +3381,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_28d_home_lean",
             title = "28-Day Total Body Fat Overhaul & Lean Definition",
-            subtitle = "4-week progressive fat-strip overhaul: lunges, pike shoulders, rows, abs & mobility",
-            durationLabel = "14 MINS",
-            durationMinutes = 14,
-            caloriesKcal = 150,
+            subtitle = "4-week progressive recomposition overhaul: lunges, pike shoulders, doorframe rows, floor dips & crisp abs",
+            durationLabel = "16 MINS",
+            durationMinutes = 16,
+            caloriesKcal = 175,
             iconTag = "28-DAY FAT OVERHAUL",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.CHALLENGES,
@@ -3136,16 +3396,16 @@ object HomeWorkoutCatalog {
             expectedResultsTimeline = "28 days: –3 to 4.5 kg fat loss, 1 clothing size tighter & full-body athletic definition",
             exercises = listOf(
                 ApexCoachMovementSpec(
-                    id = "c28_hl_jacks",
+                    id = "c28_hl_warmup",
                     stationOrder = 1,
-                    name = "Jumping Jacks",
+                    name = "Dynamic Scapular Back Opener",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Full Body",
-                    setsAndRepsLabel = "00:40",
+                    targetMusclePill = "Upper Back & Shoulders",
+                    setsAndRepsLabel = "x12",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Light bounce to elevate heart rate and warm ankles and hips.",
-                    animationType = ExerciseAnimationType.JUMPING_JACKS
+                    formCueSummary = "Open chest, shoulder blades, and posture before full-body sculpting.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
                     id = "c28_hl_lunge",
@@ -3153,7 +3413,7 @@ object HomeWorkoutCatalog {
                     name = "Forward Lunges",
                     stationBadge = "2. Legs & Glutes",
                     targetMusclePill = "Legs & Glutes",
-                    setsAndRepsLabel = "x12",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
                     formCueSummary = "Step forward cleanly and push back through your front heel.",
@@ -3177,35 +3437,47 @@ object HomeWorkoutCatalog {
                     name = "Doorframe Rows",
                     stationBadge = "4. Back & Posture",
                     targetMusclePill = "Upper Back",
-                    setsAndRepsLabel = "x12",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
                     formCueSummary = "Lean back holding doorframe and squeeze shoulder blades 1s.",
                     animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
-                    id = "c28_hl_crunch",
+                    id = "c28_hl_dips",
                     stationOrder = 5,
-                    name = "Abdominal Crunches",
-                    stationBadge = "5. Abs",
-                    targetMusclePill = "Abs",
-                    setsAndRepsLabel = "x15",
+                    name = "Floor Tricep Dips",
+                    stationBadge = "5. Arm Tone",
+                    targetMusclePill = "Triceps & Arms",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Keep lower back pressed down and squeeze abs at the top.",
+                    formCueSummary = "Bend elbows cleanly behind hips and press to full arm lockout.",
+                    animationType = ExerciseAnimationType.TRICEP_DIPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "c28_hl_crunch",
+                    stationOrder = 6,
+                    name = "Floor Abdominal Crunches",
+                    stationBadge = "6. Upper Abs",
+                    targetMusclePill = "Abs",
+                    setsAndRepsLabel = "x16",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Keep lower back pressed down and exhale hard at top squeeze.",
                     animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
-                    id = "c28_hl_cobra",
-                    stationOrder = 6,
-                    name = "Cobra Stretch",
-                    stationBadge = "6. Stretch",
-                    targetMusclePill = "Spine & Waist",
-                    setsAndRepsLabel = "00:30",
+                    id = "c28_hl_stretch",
+                    stationOrder = 7,
+                    name = "Kneeling Lat & Back Stretch",
+                    stationBadge = "7. Stretch",
+                    targetMusclePill = "Lats & Spine",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Relax shoulders down and lengthen your core.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Decompress shoulders and back with slow nasal breaths.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 )
             )
         ),
@@ -3656,91 +3928,103 @@ object HomeWorkoutCatalog {
         ),
         QuickStrikeWorkout(
             id = "challenge_14d_calisthenics_mastery",
-            title = "14-Day Explosive Street-Bar & L-Sit Conditioning",
-            subtitle = "High-tempo hollow push-ups, bodyweight pulls, handstand presses & L-sit core endurance",
-            durationLabel = "14 MINS",
-            durationMinutes = 14,
-            caloriesKcal = 145,
+            title = "14-Day Explosive Street-Bar & Bodyweight Power",
+            subtitle = "Explosive tempo push-ups, underhand chin-ups, deep bench bar dips, power lunges & toes-to-bar core",
+            durationLabel = "16 MINS",
+            durationMinutes = 16,
+            caloriesKcal = 175,
             iconTag = "14-DAY STREET BAR",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.CALISTHENICS,
             equipmentMode = PackEquipmentMode.ANYWHERE_MAT,
             goalFocus = PackGoalFocus.CALISTHENICS_CONTROL,
-            audienceTag = "Men & Women • 14-Day Street-Workout Conditioning",
+            audienceTag = "Men & Women • 14-Day Street-Bar Power Conditioning",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_3_athletic", "goal_4_power_mass"),
             challengeDays = 14,
-            expectedResultsTimeline = "14 days: crisp hollow-body endurance, stronger bar pulls & L-sit hip compression",
+            expectedResultsTimeline = "14 days: explosive bar-pull speed, deeper dip lockout & crisp hanging core control",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "c14_cal_warmup",
                     stationOrder = 1,
-                    name = "Dynamic Scapular Back Opener",
+                    name = "Star-Jump Joint Warm-Up",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Shoulders & Scapula",
-                    setsAndRepsLabel = "x12",
+                    targetMusclePill = "Shoulders, Wrists & Hips",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Wake up shoulder blades and wrists before calisthenics leverage.",
-                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                    formCueSummary = "Warm joints and nervous system before explosive bodyweight power sets.",
+                    animationType = ExerciseAnimationType.JUMPING_JACKS
                 ),
                 ApexCoachMovementSpec(
                     id = "c14_cal_push",
                     stationOrder = 2,
-                    name = "Strict Hollow Push-Ups",
-                    stationBadge = "2. Hollow Push Base",
+                    name = "Explosive Tempo Push-Ups",
+                    stationBadge = "2. Explosive Push Power",
                     targetMusclePill = "Chest, Shoulders & Triceps",
                     setsAndRepsLabel = "x10",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Protract shoulder blades at the top with a straight hollow-body line.",
+                    formCueSummary = "Lower slowly 2 seconds then drive explosively upward with tight hollow abs.",
                     animationType = ExerciseAnimationType.STANDARD_PUSH_UPS
                 ),
                 ApexCoachMovementSpec(
-                    id = "c14_cal_row",
+                    id = "c14_cal_chinup",
                     stationOrder = 3,
-                    name = "Doorframe / Inverted Bar Rows",
-                    stationBadge = "3. Bodyweight Pull Base",
-                    targetMusclePill = "Lats & Upper Back",
-                    setsAndRepsLabel = "x12",
+                    name = "Underhand Chin-Up Bar Pulls",
+                    stationBadge = "3. Bicep & Lat Bar Pull",
+                    targetMusclePill = "Lats, Biceps & Forearms",
+                    setsAndRepsLabel = "x8",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lean back straight and pull sternum cleanly toward your hands.",
-                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                    formCueSummary = "Palms facing you — pull chest high toward bar without kipping.",
+                    animationType = ExerciseAnimationType.LAT_PULLDOWN
                 ),
                 ApexCoachMovementSpec(
-                    id = "c14_cal_pike",
+                    id = "c14_cal_dips",
                     stationOrder = 4,
-                    name = "Wall Handstand Practice Press",
-                    stationBadge = "4. Handstand Shoulder Base",
-                    targetMusclePill = "Deltoids, Balance & Triceps",
-                    setsAndRepsLabel = "x8",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Stack hips high in inverted V or against wall and press tall through palms.",
-                    animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
-                ),
-                ApexCoachMovementSpec(
-                    id = "c14_cal_leg_raise",
-                    stationOrder = 5,
-                    name = "Parallettes L-Sit Leg Lift",
-                    stationBadge = "5. L-Sit Core Compression",
-                    targetMusclePill = "Lower Abs & Hip Flexors",
+                    name = "Deep Bench Bar Dips",
+                    stationBadge = "4. Explosive Dip Lockout",
+                    targetMusclePill = "Triceps, Lower Chest & Delts",
                     setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Compress straight legs cleanly to build L-sit & hanging leg-raise strength.",
+                    formCueSummary = "Drop shoulders away from ears and drive briskly to full straight-arm lockout.",
+                    animationType = ExerciseAnimationType.TRICEP_DIPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "c14_cal_lunges",
+                    stationOrder = 5,
+                    name = "Alternating Forward Power Lunges",
+                    stationBadge = "5. Athletic Leg Drive",
+                    targetMusclePill = "Quads, Glutes & Balance",
+                    setsAndRepsLabel = "x14",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Drive explosively off front heel back to tall standing balance.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                ),
+                ApexCoachMovementSpec(
+                    id = "c14_cal_toesbar",
+                    stationOrder = 6,
+                    name = "Hanging Toes-to-Bar / Knee Tucks",
+                    stationBadge = "6. Street-Bar Core",
+                    targetMusclePill = "Abs, Hip Flexors & Grip",
+                    setsAndRepsLabel = "x10",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Lift knees or toes cleanly toward bar while keeping shoulders active.",
                     animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "c14_cal_stretch",
-                    stationOrder = 6,
+                    stationOrder = 7,
                     name = "Kneeling Lat & Back Stretch",
-                    stationBadge = "6. Cooldown Stretch",
+                    stationBadge = "7. Cooldown Stretch",
                     targetMusclePill = "Lats & Shoulders",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lengthen lats, shoulders, and spine calmly.",
+                    formCueSummary = "Lengthen lats, shoulders, and forearms calmly.",
                     animationType = ExerciseAnimationType.DOORFRAME_ROW
                 )
             )
@@ -3836,100 +4120,114 @@ object HomeWorkoutCatalog {
         ),
         QuickStrikeWorkout(
             id = "challenge_28d_calisthenics_elite_skills",
-            title = "28-Day Planche, Muscle-Up, Lever & Flag Challenge",
-            subtitle = "4-week calisthenics skill roadmap: Muscle-up pulls, planche leans, front lever & human flag",
-            durationLabel = "16 MINS",
-            durationMinutes = 16,
-            caloriesKcal = 175,
-            iconTag = "28-DAY SKILL PLAN",
+            title = "28-Day Freestyle Street-Workout & Balance Mastery",
+            subtitle = "4-week freestyle bar & floor blueprint: typewriter pull-ups, Korean bar dips, archer leverage push-ups, dragon-flag core & shrimp balance squats",
+            durationLabel = "18 MINS",
+            durationMinutes = 18,
+            caloriesKcal = 190,
+            iconTag = "28-DAY FREESTYLE",
             badgeColorHex = 0xFF7C3AED,
             category = SpecialtyTrackCategory.CALISTHENICS,
             equipmentMode = PackEquipmentMode.ANYWHERE_MAT,
             goalFocus = PackGoalFocus.CALISTHENICS_CONTROL,
-            audienceTag = "Men & Women • 4-Stage Beginner-to-Elite Calisthenics Roadmap",
+            audienceTag = "Men & Women • 28-Day Freestyle Calisthenics Skill Pack",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_3_athletic", "goal_4_power_mass"),
+            challengeDays = 28,
+            expectedResultsTimeline = "28 days: typewriter bar lateral strength, dragon-flag core tension & single-leg freestyle balance",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "c28_cal_warmup",
                     stationOrder = 1,
-                    name = "Dynamic Scapular Back Opener",
+                    name = "Thoracic Pike-to-Cobra Flow",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Wrists, Scapula & Tendons",
-                    setsAndRepsLabel = "x12",
+                    targetMusclePill = "Wrists, Shoulders & Spine",
+                    setsAndRepsLabel = "x10",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Prep wrists, elbows, and scapular control before skill sets.",
-                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                    formCueSummary = "Mobilize wrists, rotator cuffs, and full spine before freestyle bar work.",
+                    animationType = ExerciseAnimationType.COBRA_STRETCH
                 ),
                 ApexCoachMovementSpec(
-                    id = "c28_cal_muscleup",
+                    id = "c28_cal_typewriter",
                     stationOrder = 2,
-                    name = "Explosive Muscle-Up Bar Pull",
-                    stationBadge = "2. Muscle-Up Power",
-                    targetMusclePill = "Lats, Chest & Transition",
+                    name = "Typewriter Wide-Arc Bar Pull-Ups",
+                    stationBadge = "2. Lateral Bar Control",
+                    targetMusclePill = "Lats, Biceps & One-Arm Pull Prep",
                     setsAndRepsLabel = "x6",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Drive bar down toward lower ribs with explosive hollow-body control.",
+                    formCueSummary = "Pull chin above bar and glide smoothly left-to-right under full lat control.",
                     animationType = ExerciseAnimationType.LAT_PULLDOWN
                 ),
                 ApexCoachMovementSpec(
-                    id = "c28_cal_planche",
+                    id = "c28_cal_korean_dip",
                     stationOrder = 3,
-                    name = "Pseudo-Planche Push-Ups",
-                    stationBadge = "3. Planche Push Leverage",
-                    targetMusclePill = "Front Delts, Chest & Tendons",
+                    name = "Korean Straight-Bar Dips",
+                    stationBadge = "3. Behind-Back Bar Dip",
+                    targetMusclePill = "Front Delts, Triceps & Chest",
                     setsAndRepsLabel = "x8",
-                    totalSets = 4,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Lean shoulders forward past hands and protract hard at top lockout.",
-                    animationType = ExerciseAnimationType.STANDARD_PUSH_UPS
-                ),
-                ApexCoachMovementSpec(
-                    id = "c28_cal_lever",
-                    stationOrder = 4,
-                    name = "Tuck Front Lever Hold & Row",
-                    stationBadge = "4. Front Lever Suspension",
-                    targetMusclePill = "Straight-Arm Lats & Core",
-                    setsAndRepsLabel = "x8",
-                    totalSets = 4,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Lock lats down and hold hips level with shoulders.",
-                    animationType = ExerciseAnimationType.DOORFRAME_ROW
-                ),
-                ApexCoachMovementSpec(
-                    id = "c28_cal_flag",
-                    stationOrder = 5,
-                    name = "Human-Flag Side Lever Hold",
-                    stationBadge = "5. Human Flag Oblique Lock",
-                    targetMusclePill = "Lateral Core, Lats & Delts",
-                    setsAndRepsLabel = "00:25",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Build rock-solid lateral push-pull tension for the human flag.",
-                    animationType = ExerciseAnimationType.PLANK_HOLD
+                    formCueSummary = "Keep chest proud and press cleanly through full shoulder extension.",
+                    animationType = ExerciseAnimationType.TRICEP_DIPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "c28_cal_archer",
+                    stationOrder = 4,
+                    name = "Archer Leverage Push-Ups",
+                    stationBadge = "4. One-Arm Push Bridge",
+                    targetMusclePill = "Pecs, Anterior Delts & Core",
+                    setsAndRepsLabel = "x10",
+                    totalSets = 4,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Extend assisting arm straight out and lower smoothly over the pressing hand.",
+                    animationType = ExerciseAnimationType.INCLINE_PUSH_UPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "c28_cal_dragon",
+                    stationOrder = 5,
+                    name = "Dragon-Flag Core Lowering",
+                    stationBadge = "5. Elite Lever Core",
+                    targetMusclePill = "Full Anterior Core & Lats",
+                    setsAndRepsLabel = "x6",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Anchor hands behind head and lower rigid body slowly from shoulders — zero hip bend.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                ),
+                ApexCoachMovementSpec(
+                    id = "c28_cal_shrimp",
+                    stationOrder = 6,
+                    name = "Elevated Shrimp Balance Squats",
+                    stationBadge = "6. Unilateral Balance Squat",
+                    targetMusclePill = "Quads, Glutes & Knee Armor",
+                    setsAndRepsLabel = "x8",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Tuck rear foot behind hip and control smooth single-leg descent and drive.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
                     id = "c28_cal_stretch",
-                    stationOrder = 6,
-                    name = "Kneeling Lat & Back Stretch",
-                    stationBadge = "6. Cooldown Stretch",
-                    targetMusclePill = "Lats, Shoulders & Wrists",
-                    setsAndRepsLabel = "00:30",
+                    stationOrder = 7,
+                    name = "Overhead Shoulder & Tricep Stretch",
+                    stationBadge = "7. Cooldown Stretch",
+                    targetMusclePill = "Shoulders, Lats & Wrists",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Decompress lats, shoulders, and forearms calmly.",
-                    animationType = ExerciseAnimationType.DOORFRAME_ROW
+                    formCueSummary = "Decompress shoulders, triceps, and forearms calmly.",
+                    animationType = ExerciseAnimationType.PIKE_SHOULDER_PRESS
                 )
             )
         ),
         QuickStrikeWorkout(
             id = "challenge_14d_stamina_endurance",
             title = "14-Day Increase Stamina & Cardio Challenge",
-            subtitle = "Boost heart-lung endurance, stair-climbing stamina & all-day energy",
-            durationLabel = "13 MINS",
-            durationMinutes = 13,
-            caloriesKcal = 155,
+            subtitle = "Boost heart-lung endurance, stair-climbing power, calf spring & all-day energy",
+            durationLabel = "15 MINS",
+            durationMinutes = 15,
+            caloriesKcal = 175,
             iconTag = "14-DAY STAMINA",
             badgeColorHex = 0xFF0EA5E9,
             category = SpecialtyTrackCategory.STAMINA_ENDURANCE,
@@ -3937,6 +4235,8 @@ object HomeWorkoutCatalog {
             goalFocus = PackGoalFocus.STAMINA_CONDITIONING,
             audienceTag = "Men & Women • Never Run Out of Breath",
             recommendedGoalIds = setOf("goal_1_fat_loss", "goal_3_athletic"),
+            challengeDays = 14,
+            expectedResultsTimeline = "14 days: easier stairs & brisk walks, lower resting fatigue & stronger cardio recovery",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "c14_stm_warmup",
@@ -3953,7 +4253,7 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "c14_stm_jacks",
                     stationOrder = 2,
-                    name = "Jumping Jacks",
+                    name = "Crisp Jumping Jacks",
                     stationBadge = "2. Cardio Lung Engine",
                     targetMusclePill = "Cardio & Calves",
                     setsAndRepsLabel = "00:45",
@@ -3965,7 +4265,7 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "c14_stm_squats",
                     stationOrder = 3,
-                    name = "Bodyweight Squats",
+                    name = "Tempo Bodyweight Squats",
                     stationBadge = "3. Leg Endurance",
                     targetMusclePill = "Quads, Glutes & Lungs",
                     setsAndRepsLabel = "x18",
@@ -3980,19 +4280,31 @@ object HomeWorkoutCatalog {
                     name = "Walking Lunges",
                     stationBadge = "4. Athletic Stride",
                     targetMusclePill = "Legs & Stamina",
-                    setsAndRepsLabel = "x14",
+                    setsAndRepsLabel = "x16",
                     totalSets = 3,
                     defaultLoadKg = 0f,
                     formCueSummary = "Keep torso tall so lungs expand fully on every stride.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "c14_stm_taps",
+                    id = "c14_stm_pushups",
                     stationOrder = 5,
+                    name = "Tempo Standard Push-Ups",
+                    stationBadge = "5. Upper Push Stamina",
+                    targetMusclePill = "Chest, Arms & Heart",
+                    setsAndRepsLabel = "x12",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Smooth 2-second lower and crisp press to shunt blood between legs and upper body.",
+                    animationType = ExerciseAnimationType.STANDARD_PUSH_UPS
+                ),
+                ApexCoachMovementSpec(
+                    id = "c14_stm_taps",
+                    stationOrder = 6,
                     name = "Plank Shoulder Taps",
-                    stationBadge = "5. Core Stamina Finisher",
+                    stationBadge = "6. Core Stamina Finisher",
                     targetMusclePill = "Core & Shoulders",
-                    setsAndRepsLabel = "00:35",
+                    setsAndRepsLabel = "00:40",
                     totalSets = 3,
                     defaultLoadKg = 0f,
                     formCueSummary = "Breathe calmly under fatigue while keeping hips steady.",
@@ -4000,9 +4312,9 @@ object HomeWorkoutCatalog {
                 ),
                 ApexCoachMovementSpec(
                     id = "c14_stm_stretch",
-                    stationOrder = 6,
+                    stationOrder = 7,
                     name = "Runner's Hip Flexor Stretch",
-                    stationBadge = "6. Cooldown Stretch",
+                    stationBadge = "7. Cooldown Stretch",
                     targetMusclePill = "Hips & Recovery",
                     setsAndRepsLabel = "00:35",
                     totalSets = 1,
@@ -4160,6 +4472,66 @@ object HomeWorkoutCatalog {
         )
     )
 
+    val GYM_EXPRESS_FINISHER_WORKOUT = QuickStrikeWorkout(
+        id = "gym_5min_cable_core_finisher",
+        title = "5-Min Gym Cable & Core Finisher",
+        subtitle = "Short on time in the gym? Hit this crisp 3-station cable & machine finisher",
+        durationLabel = "5 MINS",
+        durationMinutes = 5,
+        caloriesKcal = 55,
+        iconTag = "GYM FINISHER",
+        badgeColorHex = 0xFF0F172A,
+        category = SpecialtyTrackCategory.HOME_BACKUP,
+        equipmentMode = PackEquipmentMode.FULL_GYM,
+        goalFocus = PackGoalFocus.MUSCLE_HYPERTROPHY,
+        audienceTag = "Full Gym • Express 5-Min Finisher",
+        exercises = listOf(
+            ApexCoachMovementSpec(
+                id = "gym_fin_face_pull",
+                stationOrder = 1,
+                name = "Cable Rear Delt Face Pulls",
+                stationBadge = "1. Upper Posture",
+                targetMusclePill = "Rear Delts & Upper Back",
+                setsAndRepsLabel = "x15",
+                totalSets = 2,
+                defaultLoadKg = 15f,
+                formCueSummary = "Pull rope toward forehead with elbows flared high and pause 1s.",
+                animationType = ExerciseAnimationType.SEATED_CABLE_ROW
+            ),
+            ApexCoachMovementSpec(
+                id = "gym_fin_leg_press",
+                stationOrder = 2,
+                name = "Sled 45° Leg Press",
+                stationBadge = "2. Lower Drive",
+                targetMusclePill = "Quads & Glutes",
+                setsAndRepsLabel = "x12",
+                totalSets = 2,
+                defaultLoadKg = 60f,
+                formCueSummary = "Lower sled smoothly to 90° knee bend and drive through mid-foot.",
+                animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
+            ),
+            ApexCoachMovementSpec(
+                id = "gym_fin_cable_crunch",
+                stationOrder = 3,
+                name = "Kneeling Cable Rope Crunch",
+                stationBadge = "3. Core Lock",
+                targetMusclePill = "Six-Pack Abs",
+                setsAndRepsLabel = "x15",
+                totalSets = 2,
+                defaultLoadKg = 25f,
+                formCueSummary = "Curl ribs down toward pelvis under cable tension and exhale hard.",
+                animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+            )
+        )
+    )
+
+    fun quickHabitFinisherForEnvironment(environment: TrainingEnvironment): QuickStrikeWorkout =
+        if (environment == TrainingEnvironment.GYM) {
+            GYM_EXPRESS_FINISHER_WORKOUT
+        } else {
+            LOW_ENERGY_RESCUE_WORKOUT
+        }
+
     /**
      * DEDICATED FEMALE BODY-SHAPING, GLUTES/BUTTOCKS, HOURGLASS WAIST, TONED ARMS & SLIMMING PACKS:
      * Built specifically around feminine proportions (lifted round buttocks, hip curves, flat lower tummy,
@@ -4208,14 +4580,14 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "f_gs_abductor",
                     stationOrder = 3,
-                    name = "Seated Hip Abductor Machine",
-                    stationBadge = "3. Side Hip Curves",
-                    targetMusclePill = "Upper & Side Glutes",
+                    name = "Dumbbell Sumo Squat",
+                    stationBadge = "3. Wide-Stance Glute Sculpt",
+                    targetMusclePill = "Glutes & Inner-Outer Hip",
                     setsAndRepsLabel = "x15",
                     totalSets = 3,
-                    defaultLoadKg = 30f,
-                    formCueSummary = "Lean slightly forward and press knees wide with a 1s outer hold.",
-                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                    defaultLoadKg = 16f,
+                    formCueSummary = "Wide stance with toes turned 30° out — hold dumbbell at center and drive through heels.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "f_gs_kickback",
@@ -4347,10 +4719,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "track_female_home_booty_sculpt",
             title = "Home Booty Shelf & Side Curves",
-            subtitle = "Couch hip thrusts, glute bridges, kickbacks & standing hip abductions — zero equipment",
-            durationLabel = "14 MINS",
-            durationMinutes = 14,
-            caloriesKcal = 135,
+            subtitle = "Couch hip thrusts, Bulgarian split squats, glute kickbacks & walking lunges — zero equipment",
+            durationLabel = "15 MINS",
+            durationMinutes = 15,
+            caloriesKcal = 150,
             iconTag = "HOME BOOTY",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.MUSCLE_FOCUS,
@@ -4362,14 +4734,14 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "f_hb_warmup",
                     stationOrder = 1,
-                    name = "Low-Impact Step Jacks",
+                    name = "Dynamic Squat Opener",
                     stationBadge = "1. Warm-Up",
                     targetMusclePill = "Hips & Blood Flow",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "x12",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Step side-to-side smoothly to pump warm blood into glutes and hips.",
-                    animationType = ExerciseAnimationType.JUMPING_JACKS
+                    formCueSummary = "Open hip capsules smoothly to wake up glutes before sculpting sets.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "f_hb_thrust",
@@ -4384,16 +4756,16 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_hb_bridge",
+                    id = "f_hb_bulgarian",
                     stationOrder = 3,
-                    name = "Floor Glute Bridge",
-                    stationBadge = "3. Constant Glute Tension",
+                    name = "Bulgarian Split Squats",
+                    stationBadge = "3. Deep Glute Stretch",
                     targetMusclePill = "Glutes & Hamstrings",
-                    setsAndRepsLabel = "x18",
+                    setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Keep ribs tucked down and squeeze buttocks every single rep.",
-                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
+                    formCueSummary = "Slight forward torso lean shifts deep sculpting tension into the glute shelf.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
                     id = "f_hb_kickback",
@@ -4408,15 +4780,15 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_hb_abduction",
+                    id = "f_hb_lunges",
                     stationOrder = 5,
-                    name = "Standing Hip Abductions",
-                    stationBadge = "5. Outer Hip Roundness",
-                    targetMusclePill = "Side Glutes",
-                    setsAndRepsLabel = "x16",
+                    name = "Walking Lunges",
+                    stationBadge = "5. Glute-Thigh Tie-In",
+                    targetMusclePill = "Glutes & Sculpted Thighs",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Sweep straight leg out to the side with toes pointed forward.",
+                    formCueSummary = "Take long, controlled steps driving tall through the front heel.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
@@ -4425,7 +4797,7 @@ object HomeWorkoutCatalog {
                     name = "Hip Flexor Lunge Stretch",
                     stationBadge = "6. Stretch",
                     targetMusclePill = "Hips & Posture",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Open hip flexors gently to finish.",
@@ -4601,8 +4973,8 @@ object HomeWorkoutCatalog {
         ),
         QuickStrikeWorkout(
             id = "track_female_corset_waist",
-            title = "Corset Waist & Flat Lower Tummy",
-            subtitle = "Reverse crunches, deadbugs & vacuum planks to cinch waist without widening obliques",
+            title = "Corset Waist & Deep Posture Cinch",
+            subtitle = "Stomach vacuums, anti-rotation plank taps & deep abdominal control to cinch waist cleanly",
             durationLabel = "11 MINS",
             durationMinutes = 11,
             caloriesKcal = 100,
@@ -4623,56 +4995,56 @@ object HomeWorkoutCatalog {
                     setsAndRepsLabel = "x10",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Warm abdominal wall and breath control smoothly.",
+                    formCueSummary = "Warm abdominal wall and ribcage breath control smoothly.",
                     animationType = ExerciseAnimationType.COBRA_STRETCH
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_cw_rev",
-                    stationOrder = 2,
-                    name = "Reverse Crunches",
-                    stationBadge = "2. Lower Tummy Flatten",
-                    targetMusclePill = "Lower Tummy",
-                    setsAndRepsLabel = "x15",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Exhale all air as knees curl up so belly pulls inward, never outward.",
-                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
-                ),
-                ApexCoachMovementSpec(
-                    id = "f_cw_deadbug",
-                    stationOrder = 3,
-                    name = "Alternating Deadbug",
-                    stationBadge = "3. Deep Flat Stomach",
-                    targetMusclePill = "Transverse Abdominis",
-                    setsAndRepsLabel = "x14",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Keep lower back sealed flat against the mat throughout every reach.",
-                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
-                ),
-                ApexCoachMovementSpec(
                     id = "f_cw_vacuum",
-                    stationOrder = 4,
-                    name = "Stomach Vacuum Plank",
-                    stationBadge = "4. Corset Cincher",
-                    targetMusclePill = "Deep Waistline",
+                    stationOrder = 2,
+                    name = "Stomach Vacuum Hold",
+                    stationBadge = "2. Internal Corset",
+                    targetMusclePill = "Transverse Abdominis",
                     setsAndRepsLabel = "00:35",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Draw navel gently toward spine like zipping tight jeans.",
+                    formCueSummary = "Exhale fully and draw navel inward toward spine like zipping tight jeans.",
                     animationType = ExerciseAnimationType.PLANK_HOLD
+                ),
+                ApexCoachMovementSpec(
+                    id = "f_cw_taps",
+                    stationOrder = 3,
+                    name = "Plank Shoulder Taps",
+                    stationBadge = "3. Anti-Rotation Waist Lock",
+                    targetMusclePill = "Deep Waistline & Posture",
+                    setsAndRepsLabel = "x16",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Keep hips 100% square and still while alternating controlled shoulder taps.",
+                    animationType = ExerciseAnimationType.PLANK_HOLD
+                ),
+                ApexCoachMovementSpec(
+                    id = "f_cw_crunch",
+                    stationOrder = 4,
+                    name = "Floor Abdominal Crunches",
+                    stationBadge = "4. Upper Stomach Tone",
+                    targetMusclePill = "Upper Abs",
+                    setsAndRepsLabel = "x16",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Exhale all air at peak squeeze so stomach pulls flat, never outward.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "f_cw_stretch",
                     stationOrder = 5,
-                    name = "Cobra Abdominal Stretch",
+                    name = "Kneeling Lat & Side-Waist Stretch",
                     stationBadge = "5. Stretch",
-                    targetMusclePill = "Waist & Spine",
-                    setsAndRepsLabel = "00:30",
+                    targetMusclePill = "Waist & Side Ribs",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lengthen stomach and relax shoulders down.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Reach long and lengthen side-waist fascia gracefully.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 )
             )
         ),
@@ -4844,18 +5216,20 @@ object HomeWorkoutCatalog {
         ),
         QuickStrikeWorkout(
             id = "challenge_7d_booty_lift",
-            title = "7-Day Booty Lift & Shape Challenge",
-            subtitle = "Zero-equipment glute bridges, kickbacks & hip curves at home",
+            title = "7-Day Booty Wake-Up & Glute Lift Challenge",
+            subtitle = "Zero-equipment 1-week glute activator: bridges, forward lunges, calf lifts & side hip sweeps",
             durationLabel = "12 MINS",
             durationMinutes = 12,
-            caloriesKcal = 120,
-            iconTag = "7-DAY PLAN",
+            caloriesKcal = 125,
+            iconTag = "7-DAY BOOTY LIFT",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.CHALLENGES,
             equipmentMode = PackEquipmentMode.NO_EQUIPMENT_HOME,
             goalFocus = PackGoalFocus.GLUTES_CURVES,
             audienceTag = "Women • Home 7-Day Booty Activation",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_4_power_mass"),
+            challengeDays = 7,
+            expectedResultsTimeline = "7 days: stronger glute mind-muscle squeeze, lifted posture & firmer lower curves",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "f_c7_step_jacks",
@@ -4873,31 +5247,43 @@ object HomeWorkoutCatalog {
                     id = "f_c7_glute_bridge",
                     stationOrder = 2,
                     name = "Floor Glute Bridge",
-                    stationBadge = "2. Booty Lift",
+                    stationBadge = "2. Booty Wake-Up",
                     targetMusclePill = "Glutes & Hamstrings",
-                    setsAndRepsLabel = "x15",
+                    setsAndRepsLabel = "x16",
                     totalSets = 4,
                     defaultLoadKg = 0f,
                     formCueSummary = "Drive through heels and squeeze buttocks tightly for 2 seconds at the top.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c7_kickbacks",
+                    id = "f_c7_fwd_lunge",
                     stationOrder = 3,
-                    name = "Standing Glute Kickbacks",
-                    stationBadge = "3. Upper Booty Shelf",
-                    targetMusclePill = "Upper Glutes",
-                    setsAndRepsLabel = "x15",
+                    name = "Forward Lunges",
+                    stationBadge = "3. Glute-Hamstring Lift",
+                    targetMusclePill = "Glutes & Front Thighs",
+                    setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Brace stomach flat and extend leg back to lift the upper buttocks.",
+                    formCueSummary = "Step cleanly forward and drive back tall through your front heel.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c7_abduction",
+                    id = "f_c7_calf_lift",
                     stationOrder = 4,
+                    name = "Standing Calf & Ankle Lift",
+                    stationBadge = "4. Lower-Leg Line",
+                    targetMusclePill = "Calves & Ankles",
+                    setsAndRepsLabel = "x18",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Pause 1 full second high on toes for sleek, sculpted lower legs.",
+                    animationType = ExerciseAnimationType.JUMPING_JACKS
+                ),
+                ApexCoachMovementSpec(
+                    id = "f_c7_abduction",
+                    stationOrder = 5,
                     name = "Standing Hip Abductions",
-                    stationBadge = "4. Hip Curves",
+                    stationBadge = "5. Hip Curves",
                     targetMusclePill = "Side Glutes & Hips",
                     setsAndRepsLabel = "x15",
                     totalSets = 3,
@@ -4907,11 +5293,11 @@ object HomeWorkoutCatalog {
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c7_hip_stretch",
-                    stationOrder = 5,
-                    name = "Hip Flexor Lunge Stretch",
-                    stationBadge = "5. Stretch",
+                    stationOrder = 6,
+                    name = "Runner's Hip Flexor Stretch",
+                    stationBadge = "6. Stretch",
                     targetMusclePill = "Hips & Posture",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Open tight hip flexors so your glutes stay lifted and active.",
@@ -4922,29 +5308,31 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_28d_hourglass_curves",
             title = "28-Day Home Hourglass & Curves",
-            subtitle = "Sculpt lifted buttocks, shapely legs & a cinched flat waistline at home",
-            durationLabel = "14 MINS",
-            durationMinutes = 14,
-            caloriesKcal = 145,
-            iconTag = "28-DAY HOME PLAN",
+            subtitle = "4-week hourglass blueprint: lifted buttocks, sculpted back posture & deep cinched waistline at home",
+            durationLabel = "16 MINS",
+            durationMinutes = 16,
+            caloriesKcal = 160,
+            iconTag = "28-DAY HOURGLASS",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.CHALLENGES,
             equipmentMode = PackEquipmentMode.NO_EQUIPMENT_HOME,
             goalFocus = PackGoalFocus.GLUTES_CURVES,
             audienceTag = "Women • Home 28-Day Hourglass Transformation",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_3_athletic", "goal_4_power_mass"),
+            challengeDays = 28,
+            expectedResultsTimeline = "28 days: visibly lifted glute shelf, tighter waistline & poised hourglass posture",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "f_c28_warmup",
                     stationOrder = 1,
-                    name = "Dynamic Squat Opener",
+                    name = "Dynamic Scapular Back Opener",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Hips & Glutes",
+                    targetMusclePill = "Posture & Hips",
                     setsAndRepsLabel = "x12",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lubricate hips and knees before sculpting sets.",
-                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
+                    formCueSummary = "Open collarbone and shoulder blades for tall hourglass alignment.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c28_hip_thrust",
@@ -4971,21 +5359,21 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c28_rev_crunch",
+                    id = "f_c28_posture_row",
                     stationOrder = 4,
-                    name = "Reverse Crunches",
-                    stationBadge = "4. Flat Lower Tummy",
-                    targetMusclePill = "Lower Tummy",
-                    setsAndRepsLabel = "x15",
+                    name = "Doorframe Posture Rows",
+                    stationBadge = "4. Upper Hourglass Line",
+                    targetMusclePill = "Upper Back & Waist Illusion",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Curl knees smoothly toward ribs while keeping lower back glued to mat.",
-                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                    formCueSummary = "Toned upper-back posture draws shoulders back so waist looks noticeably smaller.",
+                    animationType = ExerciseAnimationType.DOORFRAME_ROW
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c28_plank",
+                    id = "f_c28_vacuum",
                     stationOrder = 5,
-                    name = "Forearm Plank Hold",
+                    name = "Stomach Vacuum Plank",
                     stationBadge = "5. Cinched Waist",
                     targetMusclePill = "Deep Waistline",
                     setsAndRepsLabel = "00:35",
@@ -4995,16 +5383,28 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.PLANK_HOLD
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c28_cobra",
+                    id = "f_c28_rev_crunch",
                     stationOrder = 6,
-                    name = "Cobra Stretch",
-                    stationBadge = "6. Stretch",
-                    targetMusclePill = "Waist & Spine",
-                    setsAndRepsLabel = "00:30",
+                    name = "Reverse Crunches",
+                    stationBadge = "6. Flat Lower Tummy",
+                    targetMusclePill = "Lower Tummy",
+                    setsAndRepsLabel = "x15",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Curl knees smoothly toward ribs while keeping lower back glued to mat.",
+                    animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
+                ),
+                ApexCoachMovementSpec(
+                    id = "f_c28_stretch",
+                    stationOrder = 7,
+                    name = "Hip Flexor Lunge Stretch",
+                    stationBadge = "7. Stretch",
+                    targetMusclePill = "Hips & Spine",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lengthen stomach and relax shoulders down away from ears.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Lengthen hip flexors and waist gracefully.",
+                    animationType = ExerciseAnimationType.FORWARD_LUNGES
                 )
             )
         ),
@@ -5062,14 +5462,14 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "f_c28g_abductor",
                     stationOrder = 4,
-                    name = "Seated Hip Abductor Machine",
-                    stationBadge = "4. Outer Hip Curves",
-                    targetMusclePill = "Side Glutes",
+                    name = "Dumbbell Sumo Squat",
+                    stationBadge = "4. Wide-Stance Hip Curves",
+                    targetMusclePill = "Glutes & Hips",
                     setsAndRepsLabel = "x15",
                     totalSets = 3,
-                    defaultLoadKg = 30f,
-                    formCueSummary = "Control both outward push and slow inward return.",
-                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                    defaultLoadKg = 16f,
+                    formCueSummary = "Wide stance with toes turned 30° out — lower smoothly and squeeze glutes at top.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c28g_row",
@@ -5100,10 +5500,10 @@ object HomeWorkoutCatalog {
         QuickStrikeWorkout(
             id = "challenge_14d_hips_wider_curves",
             title = "14-Day Wider Hips & Side-Glute Curves Challenge",
-            subtitle = "Target outer hip curves, side glutes, hip-dip fullness & upper booty projection",
-            durationLabel = "13 MINS",
-            durationMinutes = 13,
-            caloriesKcal = 135,
+            subtitle = "2-week side-glute & hip-dip rounder: outer abductions, glute bridges, reverse lunges & upper kickbacks",
+            durationLabel = "14 MINS",
+            durationMinutes = 14,
+            caloriesKcal = 140,
             iconTag = "14-DAY HIP CURVES",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.MUSCLE_FOCUS,
@@ -5111,6 +5511,8 @@ object HomeWorkoutCatalog {
             goalFocus = PackGoalFocus.GLUTES_CURVES,
             audienceTag = "Women • Outer Hip Curves, Side Glutes & Feminine Shape",
             recommendedGoalIds = setOf("goal_2_vtaper", "goal_4_power_mass"),
+            challengeDays = 14,
+            expectedResultsTimeline = "14 days: firmer side-glute curve, fuller hip-dip region & stronger pelvic stability",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "f_c14h_warmup",
@@ -5137,27 +5539,27 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c14h_thrust",
+                    id = "f_c14h_bridge",
                     stationOrder = 3,
-                    name = "Elevated Glute Hip Thrusts",
-                    stationBadge = "3. Booty Roundness",
+                    name = "Floor Glute Bridge",
+                    stationBadge = "3. Glute Medius Pulse",
                     targetMusclePill = "Full Glutes",
-                    setsAndRepsLabel = "x15",
+                    setsAndRepsLabel = "x18",
                     totalSets = 4,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Upper back on couch/bench edge, drive heels down and squeeze 2s.",
+                    formCueSummary = "Press knees gently outward at the top of every glute bridge for rounder side hips.",
                     animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c14h_split",
+                    id = "f_c14h_rev_lunge",
                     stationOrder = 4,
-                    name = "Split Squats",
+                    name = "Bodyweight Reverse Lunges",
                     stationBadge = "4. Hip-Glute Tie-In",
                     targetMusclePill = "Glutes & Outer Thigh",
-                    setsAndRepsLabel = "x12",
+                    setsAndRepsLabel = "x14",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Slight forward torso lean shifts tension straight into hips and glutes.",
+                    formCueSummary = "Step cleanly backward with slight hip hinge to load outer glutes deeply.",
                     animationType = ExerciseAnimationType.FORWARD_LUNGES
                 ),
                 ApexCoachMovementSpec(
@@ -5175,24 +5577,24 @@ object HomeWorkoutCatalog {
                 ApexCoachMovementSpec(
                     id = "f_c14h_stretch",
                     stationOrder = 6,
-                    name = "Runner's Hip Flexor Stretch",
+                    name = "Cobra Spine Stretch",
                     stationBadge = "6. Cooldown Stretch",
-                    targetMusclePill = "Hip Flexors",
-                    setsAndRepsLabel = "00:30",
+                    targetMusclePill = "Lower Back & Hips",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Lengthen front hips so your glutes stay lifted and active.",
-                    animationType = ExerciseAnimationType.FORWARD_LUNGES
+                    formCueSummary = "Release lower-back tightness calmly after glute isolation.",
+                    animationType = ExerciseAnimationType.COBRA_STRETCH
                 )
             )
         ),
         QuickStrikeWorkout(
             id = "challenge_14d_flat_tummy_corset",
-            title = "14-Day Flat Lower Tummy & Cinched Waist Challenge",
-            subtitle = "Flatten lower belly pooch & cinch natural corset muscles without bulking obliques",
-            durationLabel = "11 MINS",
-            durationMinutes = 11,
-            caloriesKcal = 105,
+            title = "14-Day Flat Lower Tummy & Core Cut Challenge",
+            subtitle = "2-week lower-stomach flattener: step jacks, reverse crunches, straight-leg raises, forearm plank & glute support",
+            durationLabel = "12 MINS",
+            durationMinutes = 12,
+            caloriesKcal = 115,
             iconTag = "14-DAY FLAT TUMMY",
             badgeColorHex = 0xFF0F172A,
             category = SpecialtyTrackCategory.CORE_WAIST,
@@ -5200,18 +5602,20 @@ object HomeWorkoutCatalog {
             goalFocus = PackGoalFocus.CORE_WAIST_CINCH,
             audienceTag = "Women • Flat Lower Belly & Hourglass Waistline",
             recommendedGoalIds = setOf("goal_1_fat_loss", "goal_2_vtaper", "goal_3_athletic"),
+            challengeDays = 14,
+            expectedResultsTimeline = "14 days: flatter morning lower stomach, reduced bloat & tighter deep-core hold",
             exercises = listOf(
                 ApexCoachMovementSpec(
                     id = "f_c14t_warmup",
                     stationOrder = 1,
-                    name = "Thoracic Pike-to-Cobra Flow",
+                    name = "Low-Impact Step Jacks",
                     stationBadge = "1. Warm-Up",
-                    targetMusclePill = "Waist & Spine",
-                    setsAndRepsLabel = "x10",
+                    targetMusclePill = "Circulation & Core",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Warm core wall and ribcage mobility gently.",
-                    animationType = ExerciseAnimationType.COBRA_STRETCH
+                    formCueSummary = "Warm core temperature gently before lower-ab control work.",
+                    animationType = ExerciseAnimationType.JUMPING_JACKS
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c14t_rev_crunch",
@@ -5226,40 +5630,40 @@ object HomeWorkoutCatalog {
                     animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
-                    id = "f_c14t_vacuum",
-                    stationOrder = 3,
-                    name = "Core Vacuum Plank Hold",
-                    stationBadge = "3. Corset Waist Cinch",
-                    targetMusclePill = "Deep Waistline",
-                    setsAndRepsLabel = "00:35",
-                    totalSets = 3,
-                    defaultLoadKg = 0f,
-                    formCueSummary = "Draw belly button gently inward toward spine like a corset.",
-                    animationType = ExerciseAnimationType.PLANK_HOLD
-                ),
-                ApexCoachMovementSpec(
                     id = "f_c14t_leg_raise",
-                    stationOrder = 4,
-                    name = "Lying Leg Raises",
-                    stationBadge = "4. Lower Belly Control",
+                    stationOrder = 3,
+                    name = "Lying Straight-Leg Raises",
+                    stationBadge = "3. Deep Lower Belly",
                     targetMusclePill = "Lower Abs",
                     setsAndRepsLabel = "x12",
                     totalSets = 3,
                     defaultLoadKg = 0f,
-                    formCueSummary = "Soften knees slightly if needed so lower back stays pressed to mat.",
+                    formCueSummary = "Lower heels slowly toward floor without letting lower back arch.",
                     animationType = ExerciseAnimationType.ABDOMINAL_CRUNCHES
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c14t_plank",
-                    stationOrder = 5,
+                    stationOrder = 4,
                     name = "Forearm Plank Hold",
-                    stationBadge = "5. Flat Waist Finisher",
+                    stationBadge = "4. Flat Waist Brace",
                     targetMusclePill = "Full Waist",
-                    setsAndRepsLabel = "00:35",
+                    setsAndRepsLabel = "00:40",
                     totalSets = 3,
                     defaultLoadKg = 0f,
                     formCueSummary = "Steady calm breathing with ribs pulled gently down.",
                     animationType = ExerciseAnimationType.PLANK_HOLD
+                ),
+                ApexCoachMovementSpec(
+                    id = "f_c14t_bridge",
+                    stationOrder = 5,
+                    name = "Floor Glute Bridge",
+                    stationBadge = "5. Pelvic Tilt Balance",
+                    targetMusclePill = "Glutes & Lower Core",
+                    setsAndRepsLabel = "x16",
+                    totalSets = 3,
+                    defaultLoadKg = 0f,
+                    formCueSummary = "Strengthens posterior chain to eliminate anterior pelvic tilt belly pooch.",
+                    animationType = ExerciseAnimationType.BODYWEIGHT_SQUATS
                 ),
                 ApexCoachMovementSpec(
                     id = "f_c14t_cobra",
@@ -5267,7 +5671,7 @@ object HomeWorkoutCatalog {
                     name = "Cobra Spine Stretch",
                     stationBadge = "6. Cooldown Stretch",
                     targetMusclePill = "Stomach & Spine",
-                    setsAndRepsLabel = "00:30",
+                    setsAndRepsLabel = "00:35",
                     totalSets = 1,
                     defaultLoadKg = 0f,
                     formCueSummary = "Lengthen stomach muscles calmly.",
@@ -5518,13 +5922,25 @@ object HomeWorkoutCatalog {
         return SpecialtyTrackCategory.entries.filterNot { it in hiddenInternal }
     }
 
+    fun categoriesForEnvironment(
+        sex: BiologicalSex,
+        environment: TrainingEnvironment
+    ): List<SpecialtyTrackCategory> {
+        val base = categoriesForSex(sex)
+        return if (environment == TrainingEnvironment.GYM) {
+            base.filterNot { it == SpecialtyTrackCategory.CALISTHENICS }
+        } else {
+            base
+        }
+    }
+
     fun isRecommendedForProfile(
         workout: QuickStrikeWorkout,
         sex: BiologicalSex,
         goalCardId: String,
         startingShapeId: String
     ): Boolean {
-        val isHeavyStart = startingShapeId == "shape_1_high_bf" || startingShapeId == "shape_2_soft"
+        val isHeavyStart = startingShapeId in setOf("shape_1_high_bf", "shape_6_very_obese", "shape_2_soft_midsection", "shape_7_short_stocky")
         val isSlimStart = startingShapeId == "shape_5_underweight"
         return when {
             isHeavyStart && goalCardId == "goal_1_fat_loss" ->
@@ -5557,7 +5973,7 @@ object HomeWorkoutCatalog {
         if (workout.recommendedGoalIds.contains(goalCardId)) {
             score += 20
         }
-        val isHeavyStart = startingShapeId == "shape_1_high_bf" || startingShapeId == "shape_2_soft"
+        val isHeavyStart = startingShapeId in setOf("shape_1_high_bf", "shape_6_very_obese", "shape_2_soft_midsection", "shape_7_short_stocky")
         val isSlimStart = startingShapeId == "shape_5_underweight"
         if (isHeavyStart && ("zero-jump" in workout.title.lowercase() || "knee-safe" in workout.audienceTag.lowercase() || workout.goalFocus == PackGoalFocus.FAT_LOSS_SLIMMING)) {
             score += 25
@@ -5579,6 +5995,159 @@ object HomeWorkoutCatalog {
         return score
     }
 
+    internal val HOME_EXCLUSIVE_WORKOUT_IDS = setOf(
+        "quick_home_wake_up",
+        "quick_slim_waist_legs",
+        "rescue_5min_no_zero_day",
+        "track_male_home_legs_glutes",
+        "track_male_home_arms_delts",
+        "track_zero_jump_fat_burn",
+        "track_calisthenics_stage1_foundation",
+        "track_home_calisthenics_strength",
+        "track_calisthenics_stage4_elite",
+        "track_calisthenics_fat_burn_flow",
+        "track_full_body_evening_stretch",
+        "track_female_home_booty_sculpt",
+        "track_female_home_arms_posture",
+        "track_female_calisthenics_sculpt",
+        "challenge_7d_fat_ignition",
+        "challenge_7d_pushup_chest",
+        "challenge_28d_home_lean",
+        "challenge_7d_booty_lift",
+        "challenge_28d_hourglass_curves",
+        "challenge_14d_calisthenics_mastery",
+        "challenge_14d_handstand_lsit_skill",
+        "challenge_28d_calisthenics_elite_skills"
+    )
+
+    internal val GYM_EXCLUSIVE_WORKOUT_IDS = setOf(
+        "track_gym_calisthenics_hybrid",
+        "challenge_14d_strength_power",
+        "challenge_14d_pullup_vtaper_mastery"
+    )
+
+    private val GYM_HARDWARE_KEYWORDS = listOf(
+        "barbell", "dumbbell", "cable", "machine", "smith",
+        "ez-bar", "lever", "kettlebell", "pec deck", "pec fly",
+        "leg press", "hack squat", "lat pulldown", "sled"
+    )
+
+    fun adaptWorkoutToEnvironment(
+        workout: QuickStrikeWorkout,
+        environment: TrainingEnvironment
+    ): QuickStrikeWorkout {
+        return if (environment == TrainingEnvironment.GYM) {
+            val adaptedExercises = if (workout.equipmentMode == PackEquipmentMode.ANYWHERE_MAT) {
+                ExerciseResearchMatrix.adaptPackForEnvironmentAndLevel(
+                    workout = workout,
+                    environment = TrainingEnvironment.GYM,
+                    level = ExperienceLevel.BEGINNER_JOINT_SAFE
+                ).map { ExerciseResearchMatrix.adaptSpecializedSpecForGym(it) }
+            } else {
+                workout.exercises.map { ExerciseResearchMatrix.adaptSpecializedSpecForGym(it) }
+            }
+            val cleanSubtitle = workout.subtitle
+                .replace("Zero-Equipment", "Gym Equipment", ignoreCase = true)
+                .replace("No-Equipment", "Gym Equipment", ignoreCase = true)
+                .replace("At Home", "In the Gym", ignoreCase = true)
+            val cleanAudience = workout.audienceTag
+                .replace("Zero-Equipment", "Gym Equipment", ignoreCase = true)
+                .replace("No-Equipment", "Gym Equipment", ignoreCase = true)
+                .replace("Home", "Gym", ignoreCase = true)
+            workout.copy(
+                subtitle = cleanSubtitle,
+                audienceTag = cleanAudience,
+                equipmentMode = if (workout.equipmentMode == PackEquipmentMode.DUMBBELL_SMALL_GYM) {
+                    PackEquipmentMode.DUMBBELL_SMALL_GYM
+                } else {
+                    PackEquipmentMode.FULL_GYM
+                },
+                exercises = adaptedExercises
+            )
+        } else {
+            val needsHomeAdaptation = workout.exercises.any { ex ->
+                val low = ex.name.lowercase()
+                ex.defaultLoadKg > 0f || GYM_HARDWARE_KEYWORDS.any { kw -> kw in low }
+            }
+            val homeExercises = if (needsHomeAdaptation) {
+                ExerciseResearchMatrix.adaptPackForEnvironmentAndLevel(
+                    workout = workout,
+                    environment = TrainingEnvironment.HOME,
+                    level = ExperienceLevel.BEGINNER_JOINT_SAFE
+                ).map { it.copy(defaultLoadKg = 0f) }
+            } else {
+                workout.exercises.map { it.copy(defaultLoadKg = 0f) }
+            }
+            workout.copy(
+                equipmentMode = PackEquipmentMode.NO_EQUIPMENT_HOME,
+                exercises = homeExercises
+            )
+        }
+    }
+
+    private val workoutsByEnvCache = ConcurrentHashMap<String, List<QuickStrikeWorkout>>()
+    private val challengesByEnvCache = ConcurrentHashMap<String, List<QuickStrikeWorkout>>()
+    private val catalogWarmUpStarted = AtomicBoolean(false)
+    private val catalogWarmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    fun warmUpAllCatalogsAsync() {
+        if (ExerciseMediaRepository.isRobolectricRuntime()) return
+        if (!catalogWarmUpStarted.compareAndSet(false, true)) return
+        catalogWarmUpScope.launch {
+            for (sex in BiologicalSex.entries) {
+                for (env in TrainingEnvironment.entries) {
+                    workoutsForEnvironment(sex, env)
+                    challengesForEnvironment(sex, env)
+                    TargetExerciseDirectory.groupsForZone(TargetBodyZone.ALL, sex, env)
+                }
+            }
+            BodyFocusTierCatalog.warmUpTierCatalogs()
+        }
+    }
+
+    fun workoutsForEnvironment(
+        sex: BiologicalSex,
+        environment: TrainingEnvironment
+    ): List<QuickStrikeWorkout> {
+        val cacheKey = "${sex.name}_${environment.name}"
+        workoutsByEnvCache[cacheKey]?.let { return it }
+
+        val sexPool = workoutsForSex(sex)
+        val computed = if (environment == TrainingEnvironment.GYM) {
+            sexPool
+                .filterNot { w ->
+                    w.id in HOME_EXCLUSIVE_WORKOUT_IDS ||
+                        w.equipmentMode == PackEquipmentMode.NO_EQUIPMENT_HOME ||
+                        w.category == SpecialtyTrackCategory.CALISTHENICS
+                }
+                .map { adaptWorkoutToEnvironment(it, TrainingEnvironment.GYM) }
+        } else {
+            sexPool
+                .filterNot { w ->
+                    w.id in GYM_EXCLUSIVE_WORKOUT_IDS ||
+                        w.equipmentMode == PackEquipmentMode.FULL_GYM ||
+                        w.equipmentMode == PackEquipmentMode.DUMBBELL_SMALL_GYM
+                }
+                .map { adaptWorkoutToEnvironment(it, TrainingEnvironment.HOME) }
+        }
+        workoutsByEnvCache[cacheKey] = computed
+        return computed
+    }
+
+    fun challengesForEnvironment(
+        sex: BiologicalSex,
+        environment: TrainingEnvironment
+    ): List<QuickStrikeWorkout> {
+        val cacheKey = "${sex.name}_${environment.name}"
+        challengesByEnvCache[cacheKey]?.let { return it }
+
+        val computed = workoutsForEnvironment(sex, environment).filter {
+            it.isMultiDayChallenge || it.category == SpecialtyTrackCategory.CHALLENGES
+        }
+        challengesByEnvCache[cacheKey] = computed
+        return computed
+    }
+
     fun workoutsForProfile(
         sex: BiologicalSex,
         goalCardId: String = "goal_3_athletic",
@@ -5587,11 +6156,12 @@ object HomeWorkoutCatalog {
         equipmentFilter: PackEquipmentFilter = PackEquipmentFilter.MATCHED,
         activeEnvironment: TrainingEnvironment = TrainingEnvironment.GYM
     ): List<QuickStrikeWorkout> {
-        val sexPool = workoutsForSex(sex)
-        val envFiltered = sexPool.filter { workout ->
-            equipmentFilter.matches(workout.equipmentMode, activeEnvironment)
+        val workingPool = when (equipmentFilter) {
+            PackEquipmentFilter.MATCHED -> workoutsForEnvironment(sex, activeEnvironment)
+            PackEquipmentFilter.GYM_WEIGHTS -> workoutsForEnvironment(sex, TrainingEnvironment.GYM)
+            PackEquipmentFilter.HOME_NO_EQUIP -> workoutsForEnvironment(sex, TrainingEnvironment.HOME)
+            PackEquipmentFilter.ALL_EQUIPMENT -> workoutsForSex(sex)
         }
-        val workingPool = envFiltered.ifEmpty { sexPool }
 
         val catFiltered = when (category) {
             SpecialtyTrackCategory.ALL -> workingPool
@@ -5605,15 +6175,11 @@ object HomeWorkoutCatalog {
                 val direct = workingPool.filter {
                     it.category == SpecialtyTrackCategory.CHALLENGES || it.isMultiDayChallenge
                 }
-                direct.ifEmpty {
-                    sexPool.filter {
-                        it.category == SpecialtyTrackCategory.CHALLENGES || it.isMultiDayChallenge
-                    }
-                }
+                direct.ifEmpty { workingPool.take(6) }
             }
             else -> {
                 val direct = workingPool.filter { it.category == category }
-                direct.ifEmpty { sexPool.filter { it.category == category } }
+                direct.ifEmpty { workingPool.take(6) }
             }
         }
 
@@ -5660,9 +6226,9 @@ object HomeWorkoutCatalog {
         return if (sex == BiologicalSex.FEMALE) {
             if (environment == TrainingEnvironment.GYM) {
                 listOf(
-                    FEMALE_SHAPING_WORKOUTS.first { it.id == "challenge_7d_booty_lift" },
+                    adaptWorkoutToEnvironment(FEMALE_SHAPING_WORKOUTS.first { it.id == "challenge_7d_booty_lift" }, TrainingEnvironment.GYM),
                     FEMALE_SHAPING_WORKOUTS.first { it.id == "track_glute_shelf_sculpt" },
-                    FEMALE_SHAPING_WORKOUTS.first { it.id == "track_female_dumbbell_curves" }
+                    FEMALE_SHAPING_WORKOUTS.first { it.id == "challenge_28d_female_gym_curves" }
                 )
             } else {
                 listOf(
@@ -5696,13 +6262,13 @@ object HomeWorkoutCatalog {
             "kegel" in idLower || "pelvic" in idLower ->
                 "2–3 wks control • 6–8 wks full pelvic strength"
             "jaw" in idLower || "tongue" in idLower || "neck" in idLower ->
-                "7–14 days posture • 6–8 wks neck & jawline tone"
+                "7–14 days head-neck alignment • 6–8 wks stronger deep neck posture (does not reshape adult jawbone)"
             "voice" in idLower || "breath" in idLower ->
                 "3–7 days vocal support • 3–4 wks lung stamina"
             "grip" in idLower ->
                 "2–4 wks firmer grip & forearm endurance"
             "height" in idLower || "posture" in idLower ->
-                "7–14 days +1–2 cm taller spinal posture"
+                "7–14 days upright posture reset (reclaims slouched height; does not lengthen adult bones)"
             "flexibility" in idLower || "stretch" in idLower ->
                 "2–3 wks joint looseness • 8–12 wks deep splits"
             "stamina" in idLower || "hiit" in idLower || "cardio" in idLower ->
@@ -5718,11 +6284,11 @@ object HomeWorkoutCatalog {
                 if (days == 7) "7 days glute wake-up • 6–8 wks visible curve lift"
                 else "3–4 wks firmer lift • 8–10 wks fuller hip & glute shape"
             days == 7 ->
-                "7 days reduced bloat, sweat kickstart & muscle wake-up"
+                "7 days daily habit kickstart, reduced bloat & muscle activation"
             days == 14 ->
-                "14 days tighter waist control & strength endurance"
+                "14 days tighter core control & strength endurance"
             days == 21 ->
-                "21 days visible waist drop & sharper muscle tone"
+                "21 days stronger endurance & firmer core (visible fat loss depends on calorie deficit)"
             days >= 28 ->
                 "4 wks noticeable body recomposition & stamina upgrade"
             else -> when (workout.goalFocus) {
@@ -5768,8 +6334,7 @@ enum class PackEquipmentFilter(
     fun matches(mode: PackEquipmentMode, activeEnv: TrainingEnvironment): Boolean = when (this) {
         MATCHED -> if (activeEnv == TrainingEnvironment.GYM) {
             mode == PackEquipmentMode.FULL_GYM ||
-                mode == PackEquipmentMode.DUMBBELL_SMALL_GYM ||
-                mode == PackEquipmentMode.ANYWHERE_MAT
+                mode == PackEquipmentMode.DUMBBELL_SMALL_GYM
         } else {
             mode == PackEquipmentMode.NO_EQUIPMENT_HOME ||
                 mode == PackEquipmentMode.ANYWHERE_MAT

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,11 +17,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +33,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +48,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,20 +64,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.R
 import com.example.data.local.TrainingEnvironment
 import com.example.domain.AgeTier
 import com.example.domain.BiologicalSex
 import com.example.domain.CalibrationCalculator
+import com.example.domain.CoachPersona
+import com.example.domain.CoachVoiceGender
 import com.example.domain.CoachTruthAndSplitAdvisor
 import com.example.domain.CurrentBfBracket
 import com.example.domain.ExperienceLevel
@@ -86,26 +103,36 @@ import com.example.ui.components.BiometricSilhouetteMath
 import com.example.ui.components.ExactReminderTimePickerDialog
 import com.example.ui.components.FitnessAtmosphericContainer
 import com.example.ui.components.LiveBiometricSilhouetteStudio
-import com.example.ui.components.ParametricStartingBodyBadge
+import com.example.ui.components.OnboardingCoachAhaStep
 import com.example.ui.components.PhysiqueSilhouettePreset
 import com.example.ui.components.PlanStartDatePickerDialog
 import com.example.ui.components.StudioPageBannerHeader
 import com.example.ui.components.TransformationSilhouetteComparisonBanner
 import com.example.ui.components.WorkoutCoverResolver
 import java.time.LocalDate
+import androidx.compose.ui.text.TextStyle
 import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.IsApexDarkTheme
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.OutfitDisplayFamily
+import com.example.ui.theme.PrimaryActionBlue
 import com.example.ui.theme.PureWhiteCard
-import com.example.ui.theme.RoyalBlueSoft
 import com.example.ui.theme.SoftSurfaceTint
 import com.example.ui.theme.SubtleDivider
+import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
+import com.example.ui.theme.TimerAmber
+import com.example.ui.theme.TimerAmberLight
 import kotlin.math.roundToInt
 
-private val OnboardingInk = Color(0xFF0F172A)
-private val OnboardingDivider = SubtleDivider
+private val OnboardingInk: Color get() = TextPrimarySlate
+private val OnboardingDivider: Color get() = SubtleDivider
 
 data class StartingBodyOption(
     val id: String,
@@ -271,6 +298,13 @@ object SmartBodyMatcher {
         }
     }
 
+    fun recommendDefaultGoalIdForShape(startingShapeId: String): String = when (startingShapeId) {
+        "shape_1_high_bf", "shape_2_soft_midsection", "shape_7_short_stocky" -> "goal_1_fat_loss"
+        "shape_5_underweight" -> "goal_4_power_mass"
+        "shape_3_skinny_fat" -> "goal_3_athletic"
+        else -> "goal_2_vtaper"
+    }
+
     fun relevantStartingBodiesFor(
         weightKg: Float,
         heightCm: Float,
@@ -294,6 +328,7 @@ fun CalibrationGapScreen(
     uiState: ApexUiState,
     onSelectBiologicalSex: (BiologicalSex) -> Unit = {},
     onSelectAgeTier: (AgeTier) -> Unit = {},
+    onUpdateAge: (Int) -> Unit = {},
     onSelectExperienceLevel: (ExperienceLevel) -> Unit = {},
     onSetMeasurementsKnown: (Boolean) -> Unit = {},
     onSelectVisualStartingBody: (String, CurrentBfBracket, String?) -> Unit = { _, _, _ -> },
@@ -306,16 +341,22 @@ fun CalibrationGapScreen(
     onSelectGoalBracket: (GoalBfBracket) -> Unit,
     onUpdateSelectedShapeCardIds: (String?, String?) -> Unit = { _, _ -> },
     onUpdateBiometrics: (Float, Float, Int) -> Unit,
+    onSetUseMetricUnits: (Boolean) -> Unit = {},
     onToggleWeakpoint: (String) -> Unit = {},
     onToggleRestDay: (Int) -> Unit = {},
     onUpdateUserFirstName: (String) -> Unit = {},
     onSelectPlanStartOption: (PlanStartOption) -> Unit = {},
     onSelectCustomStartDate: (LocalDate) -> Unit = {},
     onSelectFreeTimeReminder: (Int, Int, Boolean) -> Unit = { _, _, _ -> },
+    onSetUse24HourClock: (Boolean) -> Unit = {},
+    onSelectCoachPersona: (CoachPersona) -> Unit = {},
+    onSelectCoachVoiceGender: (CoachVoiceGender) -> Unit = {},
+    onPreviewCoachPersona: (CoachPersona, CoachVoiceGender) -> Unit = { _, _ -> },
     onLockInProtocolAndViewWorkout: () -> Unit = {},
+    onStartProTrialFromOnboarding: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val totalSteps = 5
+    val totalSteps = 6
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     val scrollState = rememberScrollState()
 
@@ -334,16 +375,35 @@ fun CalibrationGapScreen(
         mutableStateOf(
             profile.selectedGoalCardId.takeIf { id ->
                 SmartBodyMatcher.ALL_TARGET_GOALS.any { it.id == id }
-            } ?: "goal_1_fat_loss"
+            } ?: SmartBodyMatcher.recommendDefaultGoalIdForShape(selectedStartingShapeId)
         )
     }
+    var userManuallyPickedGoalOnStep3 by rememberSaveable { mutableStateOf(false) }
+    var isSynthesizingBlueprint by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(currentStep) {
         scrollState.scrollTo(0)
     }
 
-    BackHandler(enabled = currentStep > 0) {
+    BackHandler(enabled = currentStep > 0 && !isSynthesizingBlueprint) {
         currentStep -= 1
+    }
+
+    if (isSynthesizingBlueprint) {
+        CalibratingProtocolRevealScreen(
+            userFirstName = profile.userFirstName,
+            proteinGrams = report.dailyProteinFloorGrams,
+            caloriesKcal = report.caloricDeficitCeilingKcal,
+            daysPerWeek = profile.weeklyFrequency.daysCount,
+            placeLabel = if (profile.trainingEnvironment == TrainingEnvironment.HOME) "Home" else "Full Gym",
+            coachName = profile.coachPersona.shortLabel,
+            onFinished = {
+                isSynthesizingBlueprint = false
+                currentStep = totalSteps
+            },
+            modifier = modifier
+        )
+        return
     }
 
     if (currentStep == 0) {
@@ -363,13 +423,15 @@ fun CalibrationGapScreen(
     FitnessAtmosphericContainer(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("calibration_screen")
     ) {
         Column(
             modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = 600.dp)
                 .fillMaxSize()
+                .imePadding()
                 .padding(bottom = 86.dp)
         ) {
             // Airy, Borderless Floating Progress Header
@@ -384,9 +446,10 @@ fun CalibrationGapScreen(
                     onClick = { currentStep -= 1 },
                     shape = CircleShape,
                     color = PureWhiteCard,
+                    border = BorderStroke(1.dp, CardBorderLight),
                     shadowElevation = 2.dp,
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(48.dp)
                         .testTag("onboarding_back_button")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -407,14 +470,16 @@ fun CalibrationGapScreen(
                         .clip(RoundedCornerShape(999.dp))
                         .testTag("onboarding_progress_bar"),
                     color = OnboardingInk,
-                    trackColor = Color(0xFFDCE3ED),
+                    trackColor = NeutralToggleTrack,
                     strokeCap = StrokeCap.Round
                 )
 
                 Text(
                     text = "$currentStep / $totalSteps",
+                    fontFamily = JetBrainsMonoFamily,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
             }
@@ -423,8 +488,8 @@ fun CalibrationGapScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 18.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 when (currentStep) {
                     1 -> Step1BasicProfileContent(
@@ -455,18 +520,29 @@ fun CalibrationGapScreen(
                             onUpdateSelectedShapeCardIds(selectedStartingShapeId, selectedPrimaryGoalId)
                         },
                         onSelectAgeTier = onSelectAgeTier,
+                        useMetricUnits = profile.useMetricUnits,
+                        onSetUseMetricUnits = onSetUseMetricUnits,
+                        onUpdateAge = onUpdateAge,
                         onSelectExperienceLevel = onSelectExperienceLevel,
                         onSetMeasurementsKnown = { known ->
                             onSetMeasurementsKnown(known)
                             if (known) {
                                 val matchedId = SmartBodyMatcher.recommendStartingShapeId(profile.bodyweightKg, profile.heightCm)
                                 selectedStartingShapeId = matchedId
+                                val tunedGoalId = if (userManuallyPickedGoalOnStep3) {
+                                    selectedPrimaryGoalId
+                                } else {
+                                    SmartBodyMatcher.recommendDefaultGoalIdForShape(matchedId).also { selectedPrimaryGoalId = it }
+                                }
                                 SmartBodyMatcher.ALL_STARTING_BODIES.firstOrNull { it.id == matchedId }?.let { startOpt ->
                                     val bracket = if (isFemale) startOpt.currentBracketFemale else startOpt.currentBracketMale
                                     onSelectCurrentBracket(bracket)
-                                    onSelectVisualStartingBody(startOpt.id, bracket, selectedPrimaryGoalId)
+                                    onSelectVisualStartingBody(startOpt.id, bracket, tunedGoalId)
                                 }
-                                onUpdateSelectedShapeCardIds(matchedId, selectedPrimaryGoalId)
+                                targetOptions.firstOrNull { it.id == tunedGoalId }?.let { goalOpt ->
+                                    onSelectGoalBracket(if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale)
+                                }
+                                onUpdateSelectedShapeCardIds(matchedId, tunedGoalId)
                             }
                         },
                         onUpdateBiometrics = { newW, newH, newAge ->
@@ -474,27 +550,44 @@ fun CalibrationGapScreen(
                             onUpdateBiometrics(newW, newH, newAge)
                             val matchedId = SmartBodyMatcher.recommendStartingShapeId(newW, newH)
                             selectedStartingShapeId = matchedId
+                            val tunedGoalId = if (userManuallyPickedGoalOnStep3) {
+                                selectedPrimaryGoalId
+                            } else {
+                                SmartBodyMatcher.recommendDefaultGoalIdForShape(matchedId).also { selectedPrimaryGoalId = it }
+                            }
                             SmartBodyMatcher.ALL_STARTING_BODIES.firstOrNull { it.id == matchedId }?.let { startOpt ->
                                 val bracket = if (isFemale) startOpt.currentBracketFemale else startOpt.currentBracketMale
                                 onSelectCurrentBracket(bracket)
-                                onSelectVisualStartingBody(startOpt.id, bracket, selectedPrimaryGoalId)
+                                onSelectVisualStartingBody(startOpt.id, bracket, tunedGoalId)
                             }
-                            onUpdateSelectedShapeCardIds(matchedId, selectedPrimaryGoalId)
+                            targetOptions.firstOrNull { it.id == tunedGoalId }?.let { goalOpt ->
+                                onSelectGoalBracket(if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale)
+                            }
+                            onUpdateSelectedShapeCardIds(matchedId, tunedGoalId)
                         }
                     )
 
                     2 -> Step2UnbiasedCurrentBodyContent(
                         measurementsKnown = profile.measurementsKnown,
+                        useMetricUnits = profile.useMetricUnits,
                         weightKg = profile.bodyweightKg,
                         heightCm = profile.heightCm,
                         profileSex = profile.biologicalSex,
                         selectedShapeId = selectedStartingShapeId,
                         onSelectShape = { option ->
                             selectedStartingShapeId = option.id
+                            val tunedGoalId = if (userManuallyPickedGoalOnStep3) {
+                                selectedPrimaryGoalId
+                            } else {
+                                SmartBodyMatcher.recommendDefaultGoalIdForShape(option.id).also { selectedPrimaryGoalId = it }
+                            }
                             val bracket = if (isFemale) option.currentBracketFemale else option.currentBracketMale
                             onSelectCurrentBracket(bracket)
-                            onUpdateSelectedShapeCardIds(option.id, selectedPrimaryGoalId)
-                            onSelectVisualStartingBody(option.id, bracket, selectedPrimaryGoalId)
+                            targetOptions.firstOrNull { it.id == tunedGoalId }?.let { goalOpt ->
+                                onSelectGoalBracket(if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale)
+                            }
+                            onUpdateSelectedShapeCardIds(option.id, tunedGoalId)
+                            onSelectVisualStartingBody(option.id, bracket, tunedGoalId)
                         }
                     )
 
@@ -511,6 +604,7 @@ fun CalibrationGapScreen(
                         goalBracket = report.goalBracket,
                         profileSex = profile.biologicalSex,
                         onSelectTarget = { target ->
+                            userManuallyPickedGoalOnStep3 = true
                             selectedPrimaryGoalId = target.id
                             onUpdateSelectedShapeCardIds(selectedStartingShapeId, target.id)
                             onSelectGoalBracket(
@@ -531,17 +625,31 @@ fun CalibrationGapScreen(
                         workoutReminderEnabled = profile.backgroundAlarmsArmed && profile.workoutReminderEnabled,
                         workoutReminderHour = profile.workoutReminderHour,
                         workoutReminderMinute = profile.workoutReminderMinute,
+                        use24HourClock = profile.use24HourClock,
                         onSelectFrequency = onSelectWeeklyFrequency,
                         onToggleRestDay = onToggleRestDay,
                         onSelectEnvironment = onSelectTrainingEnvironment,
                         onSelectPlanStartOption = onSelectPlanStartOption,
                         onSelectCustomStartDate = onSelectCustomStartDate,
-                        onSelectFreeTimeReminder = onSelectFreeTimeReminder
+                        onSelectFreeTimeReminder = onSelectFreeTimeReminder,
+                        onSetUse24HourClock = onSetUse24HourClock
+                    )
+
+                    5 -> OnboardingCoachAhaStep(
+                        userFirstName = profile.userFirstName,
+                        selectedPersona = profile.coachPersona,
+                        selectedVoiceGender = profile.coachVoiceGender,
+                        onSelectPersona = onSelectCoachPersona,
+                        onSelectVoiceGender = onSelectCoachVoiceGender,
+                        onPreviewPersonaVoice = onPreviewCoachPersona,
+                        isProUnlocked = profile.apexPlanTier.isPro
                     )
 
                     else -> Step5BlueprintSummaryContent(
+                        userFirstName = profile.userFirstName,
                         report = report,
                         measurementsKnown = profile.measurementsKnown,
+                        useMetricUnits = profile.useMetricUnits,
                         profileSex = profile.biologicalSex,
                         ageTier = profile.ageTier,
                         experienceLevel = profile.experienceLevel,
@@ -550,11 +658,37 @@ fun CalibrationGapScreen(
                         selectedFrequency = profile.weeklyFrequency,
                         restDaysIso = profile.restDaysIso,
                         trainingEnvironment = profile.trainingEnvironment,
-                        planStartDateIso = profile.planStartDateIso
+                        planStartDateIso = profile.planStartDateIso,
+                        selectedCoachPersona = profile.coachPersona,
+                        isProUnlocked = profile.apexPlanTier.isPro,
+                        onStartProTrialFromOnboarding = {
+                            SmartBodyMatcher.ALL_STARTING_BODIES
+                                .firstOrNull { it.id == selectedStartingShapeId }
+                                ?.let { startOpt ->
+                                    val bracket = if (isFemale) startOpt.currentBracketFemale else startOpt.currentBracketMale
+                                    if (profile.currentBfBracket != bracket || profile.selectedStartingShapeCardId != startOpt.id) {
+                                        onSelectVisualStartingBody(startOpt.id, bracket, selectedPrimaryGoalId)
+                                    }
+                                }
+                            targetOptions
+                                .firstOrNull { it.id == selectedPrimaryGoalId }
+                                ?.let { goalOpt ->
+                                    val goalBracket = if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale
+                                    if (profile.goalBfBracket != goalBracket) {
+                                        onSelectGoalBracket(goalBracket)
+                                    }
+                                }
+                            if (profile.selectedStartingShapeCardId != selectedStartingShapeId ||
+                                profile.selectedGoalCardId != selectedPrimaryGoalId
+                            ) {
+                                onUpdateSelectedShapeCardIds(selectedStartingShapeId, selectedPrimaryGoalId)
+                            }
+                            onStartProTrialFromOnboarding()
+                        }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
 
@@ -571,47 +705,62 @@ fun CalibrationGapScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
+                    val strings = com.example.ui.i18n.LocalAppStrings.current
                     val isFinalStep = currentStep >= totalSteps
                     Button(
                         onClick = {
-                            // Persist current step selections even when the user keeps the default highlighted card
+                            // Persist step selections only when changed so "Start My Plan" never triggers a redundant DataStore write storm
                             SmartBodyMatcher.ALL_STARTING_BODIES
                                 .firstOrNull { it.id == selectedStartingShapeId }
                                 ?.let { startOpt ->
                                     val bracket = if (isFemale) startOpt.currentBracketFemale else startOpt.currentBracketMale
-                                    onSelectCurrentBracket(bracket)
-                                    onSelectVisualStartingBody(startOpt.id, bracket, selectedPrimaryGoalId)
+                                    if (profile.currentBfBracket != bracket || profile.selectedStartingShapeCardId != startOpt.id) {
+                                        onSelectVisualStartingBody(startOpt.id, bracket, selectedPrimaryGoalId)
+                                    }
                                 }
                             targetOptions
                                 .firstOrNull { it.id == selectedPrimaryGoalId }
                                 ?.let { goalOpt ->
-                                    onSelectGoalBracket(if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale)
+                                    val goalBracket = if (isFemale) goalOpt.goalBracketFemale else goalOpt.goalBracketMale
+                                    if (profile.goalBfBracket != goalBracket) {
+                                        onSelectGoalBracket(goalBracket)
+                                    }
                                 }
-                            onUpdateSelectedShapeCardIds(selectedStartingShapeId, selectedPrimaryGoalId)
+                            if (profile.selectedStartingShapeCardId != selectedStartingShapeId ||
+                                profile.selectedGoalCardId != selectedPrimaryGoalId
+                            ) {
+                                onUpdateSelectedShapeCardIds(selectedStartingShapeId, selectedPrimaryGoalId)
+                            }
 
                             if (!isFinalStep) {
-                                currentStep += 1
+                                if (currentStep == totalSteps - 1 && !com.example.data.media.ExerciseMediaRepository.isRobolectricRuntime()) {
+                                    isSynthesizingBlueprint = true
+                                } else {
+                                    currentStep += 1
+                                }
                             } else {
                                 onLockInProtocolAndViewWorkout()
                             }
                         },
                         modifier = Modifier
+                            .widthIn(max = 600.dp)
                             .fillMaxWidth()
                             .height(54.dp)
                             .testTag(if (!isFinalStep) "btn_onboarding_continue" else "btn_lock_transformation_plan"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = OnboardingInk,
-                            contentColor = PureWhiteCard
+                            containerColor = PrimaryActionBlue,
+                            contentColor = Color.White
                         )
                     ) {
                         Text(
-                            text = if (!isFinalStep) "Continue" else "Start My Plan",
+                            text = if (!isFinalStep) strings.onboardingContinueCta else strings.onboardingStartPlanCta,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PureWhiteCard,
+                            color = Color.White,
                             letterSpacing = 0.3.sp
                         )
                     }
@@ -628,6 +777,7 @@ private fun IconicWelcomeHeroSplash(
     onStartClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = com.example.ui.i18n.LocalAppStrings.current
     val splashRes = WorkoutCoverResolver.bannerForSplash(selectedSex)
     val isFemale = selectedSex == BiologicalSex.FEMALE
 
@@ -637,8 +787,8 @@ private fun IconicWelcomeHeroSplash(
             .background(Color(0xFF070B14))
             .testTag("screen_onboarding_intro")
     ) {
-        Image(
-            painter = painterResource(id = splashRes),
+        com.example.ui.components.FastDrawableImage(
+            resId = splashRes,
             contentDescription = "Sculpted Athletic Physique",
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
@@ -661,38 +811,45 @@ private fun IconicWelcomeHeroSplash(
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xA6070B14)
+                color = Color(0xA6070B14),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_launcher_icon_1794226756788),
-                        contentDescription = "Apex Crest",
+                    com.example.ui.components.FastDrawableImage(
+                        resId = R.drawable.img_apex_emblem_unisex_1797800768497,
+                        contentDescription = "Apex Coach Emblem",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(26.dp)
                             .clip(CircleShape)
                     )
                     Text(
-                        text = "APEX STUDIO",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "APEX COACH",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
-                        letterSpacing = 1.2.sp
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             // Gender-Matched Splash Preview Switcher (Men | Women)
             Surface(
@@ -704,23 +861,31 @@ private fun IconicWelcomeHeroSplash(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     listOf(
-                        BiologicalSex.MALE to "Men",
-                        BiologicalSex.FEMALE to "Women"
+                        BiologicalSex.MALE to strings.splashMenToggle,
+                        BiologicalSex.FEMALE to strings.splashWomenToggle
                     ).forEach { (sex, label) ->
                         val active = selectedSex == sex
                         Surface(
                             onClick = { onSelectSex(sex) },
                             shape = RoundedCornerShape(999.dp),
                             color = if (active) Color.White else Color.Transparent,
-                            modifier = Modifier.testTag("splash_sex_toggle_${sex.name.lowercase()}")
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("splash_sex_toggle_${sex.name.lowercase()}")
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (active) OnboardingInk else Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) Color(0xFF0F172A) else Color.White.copy(alpha = 0.88f),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -729,92 +894,69 @@ private fun IconicWelcomeHeroSplash(
 
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color.White.copy(alpha = 0.16f)
-            ) {
-                Text(
-                    text = if (isFemale) "WOMEN'S SCULPTING & TONE COACH" else "PERSONAL WORKOUT & MUSIC COACH",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 0.9.sp,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
+            Text(
+                text = if (isFemale) strings.splashBadgeFemale else strings.splashBadgeMale,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFE2E8F0),
+                letterSpacing = 1.0.sp
+            )
 
             Text(
-                text = if (isFemale) "SCULPT YOUR SHAPE.\nFEEL STRONG DAILY." else "TRAIN TOGETHER.\nBUILD REAL STRENGTH.",
-                fontSize = 33.sp,
-                lineHeight = 37.sp,
-                fontWeight = FontWeight.ExtraBold,
+                text = if (isFemale) strings.splashHeroFemale else strings.splashHeroMale,
+                fontFamily = OutfitDisplayFamily,
+                fontSize = 32.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold,
                 color = Color.White,
                 letterSpacing = (-0.5).sp
             )
 
             Text(
-                text = "Guided rep-by-rep workouts matched to your experience speed, motivating workout music + voice coaching, and an honest timeline.",
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = Color(0xFFE2E8F0),
-                fontWeight = FontWeight.Medium
+                text = strings.splashSubtitle,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = Color(0xFFCBD5E1),
+                fontWeight = FontWeight.Normal
             )
 
-            // Frosted 3-pillar studio capsule strip (borderless)
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xBD0B1120),
-                modifier = Modifier.fillMaxWidth()
+            // Calm Executive Value Pillars — immediate authority from Screen 1
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("splash_authority_pillars"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(
-                        "PACE MATCHED" to "Counts With You",
-                        "AUDIO COACH" to "Music + Voice",
-                        "REAL TIMELINE" to "Zero Hype"
-                    ).forEachIndexed { idx, (topTag, subLabel) ->
-                        if (idx > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(26.dp)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = topTag,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF94A3B8),
-                                letterSpacing = 0.5.sp
-                            )
-                            Text(
-                                text = subLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1
-                            )
-                        }
+                listOf("Body-Calibrated", "Real Local Food", "Human Coach").forEach { pillar ->
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xB80F172A),
+                        border = BorderStroke(1.dp, Color(0x33FFFFFF)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = pillar,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFE2E8F0),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             Button(
                 onClick = onStartClick,
@@ -824,24 +966,70 @@ private fun IconicWelcomeHeroSplash(
                     .testTag("btn_start_calibration_setup"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = OnboardingInk
+                    containerColor = PrimaryActionBlue,
+                    contentColor = Color.White
                 )
             ) {
                 Text(
-                    text = "Get Started",
+                    text = strings.splashGetStartedCta,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = OnboardingInk
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
     }
 }
 
+@Composable
+private fun OnboardingCleanStepHeader(
+    title: String,
+    subtitle: String,
+    trailingPill: String? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                fontFamily = OutfitDisplayFamily,
+                fontSize = 24.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = OnboardingInk,
+                letterSpacing = (-0.3).sp,
+                modifier = Modifier.weight(1f)
+            )
+            if (!trailingPill.isNullOrBlank()) {
+                Text(
+                    text = trailingPill,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextSecondarySlate,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        }
+        Text(
+            text = subtitle,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = TextSecondarySlate,
+            fontWeight = FontWeight.Normal
+        )
+    }
+}
+
 /**
- * STEP 1: BASIC PROFILE WITH OPTIONAL WEIGHT & HEIGHT
- * Users who don't know their current weight or height can tap "I Don't Know Mine" and calibrate from body look alone.
+ * STEP 1: BASIC PROFILE — CLEAN, MONOCHROME, DIVIDED INTO 3 SMART CARDS
  */
 @Composable
 private fun Step1BasicProfileContent(
@@ -854,84 +1042,79 @@ private fun Step1BasicProfileContent(
     heightCm: Float,
     age: Int,
     onUpdateFirstName: (String) -> Unit = {},
+    useMetricUnits: Boolean = true,
+    onSetUseMetricUnits: (Boolean) -> Unit = {},
     onSelectSex: (BiologicalSex) -> Unit,
     onSelectAgeTier: (AgeTier) -> Unit,
+    onUpdateAge: (Int) -> Unit = {},
     onSelectExperienceLevel: (ExperienceLevel) -> Unit,
     onSetMeasurementsKnown: (Boolean) -> Unit,
     onUpdateBiometrics: (Float, Float, Int) -> Unit
 ) {
     var localName by rememberSaveable(firstName) { mutableStateOf(firstName) }
 
-    StudioPageBannerHeader(
-        imageResId = WorkoutCoverResolver.bannerForOnboardingStep(1, profileSex),
-        eyebrowBadge = "ATHLETE PROFILE",
+    OnboardingCleanStepHeader(
         title = "About You",
-        subtitle = "Personalize your plan, starting weights, and exercise angles.",
-        bannerHeightDp = 124,
-        trailingBadgeText = experienceLevel.paceBadgeLabel
+        subtitle = "Set your baseline so workouts and starting loads fit you."
     )
 
-    // Clean Borderless Gender Segmented Track
+    // CARD 1: Gender + Optional First Name
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFFE6ECF4),
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            listOf(
-                BiologicalSex.MALE to "Male",
-                BiologicalSex.FEMALE to "Female"
-            ).forEach { (sex, label) ->
-                val selected = profileSex == sex
-                Surface(
-                    onClick = { onSelectSex(sex) },
-                    shape = RoundedCornerShape(11.dp),
-                    color = if (selected) PureWhiteCard else Color.Transparent,
-                    shadowElevation = if (selected) 2.dp else 0.dp,
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = NeutralToggleTrack,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .testTag("sex_toggle_${sex.name.lowercase()}")
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            color = if (selected) OnboardingInk else TextSecondarySlate
-                        )
+                    listOf(
+                        BiologicalSex.MALE to "Male",
+                        BiologicalSex.FEMALE to "Female"
+                    ).forEach { (sex, label) ->
+                        val selected = profileSex == sex
+                        Surface(
+                            onClick = { onSelectSex(sex) },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) OnboardingInk else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("sex_toggle_${sex.name.lowercase()}")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) PureWhiteCard else TextSecondarySlate
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
 
-    // Borderless Elevated White Sheet
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = PureWhiteCard,
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(20.dp), spotColor = Color(0x0E0F172A))
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Optional First Name Input for Personal Greeting
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "First Name (Optional)",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OnboardingInk
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondarySlate
                 )
                 OutlinedTextField(
                     value = localName,
@@ -952,8 +1135,8 @@ private fun Step1BasicProfileContent(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = OnboardingInk,
                         unfocusedBorderColor = CardBorderLight,
-                        focusedContainerColor = SoftSurfaceTint,
-                        unfocusedContainerColor = SoftSurfaceTint,
+                        focusedContainerColor = PureWhiteCard,
+                        unfocusedContainerColor = PureWhiteCard,
                         focusedTextColor = OnboardingInk,
                         unfocusedTextColor = OnboardingInk
                     ),
@@ -962,118 +1145,319 @@ private fun Step1BasicProfileContent(
                         .testTag("input_onboarding_first_name")
                 )
             }
+        }
+    }
 
-            HorizontalDivider(color = OnboardingDivider)
-
-            // Optional Measurements Switcher ("Enter Weight & Height" vs "I Don't Know Mine")
-            Column(
+    // CARD 2: Optional Height & Weight
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Weight & Height (Optional)",
+                    text = "Height & Weight",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = SoftSurfaceTint,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(999.dp),
+                    color = NeutralToggleTrack
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         listOf(
-                            true to "Enter Weight & Height",
-                            false to "I Don't Know Mine"
+                            true to "Enter",
+                            false to "Skip"
                         ).forEach { (knownOption, label) ->
                             val selected = measurementsKnown == knownOption
                             Surface(
                                 onClick = { onSetMeasurementsKnown(knownOption) },
-                                shape = RoundedCornerShape(9.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 color = if (selected) OnboardingInk else Color.Transparent,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 40.dp)
+                                    .defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
                                     .testTag(if (knownOption) "btn_measurements_known" else "btn_measurements_skip")
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = label,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) Color.White else OnboardingInk,
-                                        maxLines = 1
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) PureWhiteCard else TextSecondarySlate
                                     )
                                 }
                             }
                         }
                     }
                 }
-
-                if (!measurementsKnown) {
-                    Text(
-                        text = "No problem — we won't ask for scale or tape numbers. On the next step, simply tap the body build that looks closest to yours.",
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = TextSecondarySlate
-                    )
-                }
-            }
-
-            if (measurementsKnown) {
-                HorizontalDivider(color = OnboardingDivider)
-
-                LiveBiometricSilhouetteStudio(
-                    sex = profileSex,
-                    heightCm = heightCm,
-                    weightKg = bodyweightKg
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CleanCompactMetricStepper(
-                            label = "Height",
-                            valueText = "${heightCm.roundToInt()} cm",
-                            onMinus = { onUpdateBiometrics(bodyweightKg, (heightCm - 1f).coerceAtLeast(140f), age) },
-                            onPlus = { onUpdateBiometrics(bodyweightKg, (heightCm + 1f).coerceAtMost(215f), age) }
-                        )
-                        HorizontalDivider(color = OnboardingDivider)
-                        CleanCompactMetricStepper(
-                            label = "Current Weight",
-                            valueText = "${bodyweightKg.roundToInt()} kg",
-                            onMinus = { onUpdateBiometrics((bodyweightKg - 1f).coerceAtLeast(40f), heightCm, age) },
-                            onPlus = { onUpdateBiometrics((bodyweightKg + 1f).coerceAtMost(180f), heightCm, age) }
-                        )
-                    }
-                }
             }
 
             HorizontalDivider(color = OnboardingDivider)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            if (measurementsKnown) {
+                // Quick Metric (kg/cm) vs Imperial (lb/ft) switcher right inside Step 1
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Units",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondarySlate
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = NeutralToggleTrack
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            listOf(
+                                true to "kg / cm",
+                                false to "lb / ft"
+                            ).forEach { (metricOpt, unitLabel) ->
+                                val selected = useMetricUnits == metricOpt
+                                Surface(
+                                    onClick = { onSetUseMetricUnits(metricOpt) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) OnboardingInk else Color.Transparent,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                                        .testTag(if (metricOpt) "btn_onboarding_unit_metric" else "btn_onboarding_unit_imperial")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = unitLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) PureWhiteCard else TextSecondarySlate
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = OnboardingDivider)
+
+                val heightDisplayText = if (useMetricUnits) {
+                    "${heightCm.roundToInt()} cm"
+                } else {
+                    val totalInches = (heightCm / 2.54f).roundToInt()
+                    val feet = totalInches / 12
+                    val inches = totalInches % 12
+                    "${feet}' ${inches}\""
+                }
+                val weightDisplayText = if (useMetricUnits) {
+                    "${bodyweightKg.roundToInt()} kg"
+                } else {
+                    "${(bodyweightKg * 2.20462f).roundToInt()} lb"
+                }
+                val heightStepCm = if (useMetricUnits) 1f else 2.54f
+                val weightStepKg = if (useMetricUnits) 1f else 0.453592f
+
+                LiveBiometricSilhouetteStudio(
+                    sex = profileSex,
+                    heightCm = heightCm,
+                    weightKg = bodyweightKg,
+                    useMetricUnits = useMetricUnits
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CleanCompactMetricStepper(
+                            label = "Height",
+                            valueText = heightDisplayText,
+                            onMinus = { onUpdateBiometrics(bodyweightKg, (heightCm - heightStepCm).coerceAtLeast(140f), age) },
+                            onPlus = { onUpdateBiometrics(bodyweightKg, (heightCm + heightStepCm).coerceAtMost(215f), age) }
+                        )
+                        Slider(
+                            value = heightCm.coerceIn(140f, 215f),
+                            onValueChange = { newH ->
+                                onUpdateBiometrics(bodyweightKg, newH.roundToInt().toFloat().coerceIn(140f, 215f), age)
+                            },
+                            valueRange = 140f..215f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = PrimaryActionBlue,
+                                activeTrackColor = PrimaryActionBlue,
+                                inactiveTrackColor = NeutralToggleTrack
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("slider_onboarding_height")
+                        )
+                        HorizontalDivider(color = OnboardingDivider)
+                        CleanCompactMetricStepper(
+                            label = "Weight",
+                            valueText = weightDisplayText,
+                            onMinus = { onUpdateBiometrics((bodyweightKg - weightStepKg).coerceAtLeast(40f), heightCm, age) },
+                            onPlus = { onUpdateBiometrics((bodyweightKg + weightStepKg).coerceAtMost(180f), heightCm, age) }
+                        )
+                        Slider(
+                            value = bodyweightKg.coerceIn(40f, 180f),
+                            onValueChange = { newW ->
+                                onUpdateBiometrics(newW.roundToInt().toFloat().coerceIn(40f, 180f), heightCm, age)
+                            },
+                            valueRange = 40f..180f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = PrimaryActionBlue,
+                                activeTrackColor = PrimaryActionBlue,
+                                inactiveTrackColor = NeutralToggleTrack
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("slider_onboarding_weight")
+                        )
+                    }
+                }
+            } else {
                 Text(
-                    text = "Age Range",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OnboardingInk
+                    text = "Skipped — pick the body build that looks closest to yours on the next step.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = TextSecondarySlate,
+                    modifier = Modifier.padding(14.dp)
                 )
+            }
+        }
+    }
+
+    // CARD 3: Age & Fitness Level
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Age",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OnboardingInk
+                        )
+                        Text(
+                            text = "Calibrates joint recovery & metabolic pace (16–90 yrs)",
+                            fontSize = 11.sp,
+                            color = TextSecondarySlate
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = { onUpdateAge((age - 1).coerceIn(16, 90)) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = NeutralToggleTrack,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_age_minus")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = "Decrease age",
+                                    tint = OnboardingInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "$age yrs",
+                            fontFamily = JetBrainsMonoFamily,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OnboardingInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .padding(horizontal = 2.dp)
+                                .testTag("txt_onboarding_age_value")
+                        )
+
+                        Surface(
+                            onClick = { onUpdateAge((age + 1).coerceIn(16, 90)) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = NeutralToggleTrack,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("btn_age_plus")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Increase age",
+                                    tint = OnboardingInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Slider(
+                    value = age.coerceIn(16, 90).toFloat(),
+                    onValueChange = { newAge ->
+                        onUpdateAge(newAge.roundToInt().coerceIn(16, 90))
+                    },
+                    valueRange = 16f..90f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = PrimaryActionBlue,
+                        activeTrackColor = PrimaryActionBlue,
+                        inactiveTrackColor = NeutralToggleTrack
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("slider_onboarding_age")
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1083,21 +1467,24 @@ private fun Step1BasicProfileContent(
                         AgeTier.AGE_30_45 to "30 – 45",
                         AgeTier.AGE_45_PLUS to "45+"
                     ).forEach { (tier, label) ->
-                        val selected = profileAgeTier == tier
+                        val selected = AgeTier.fromAge(age) == tier
                         Surface(
-                            onClick = { onSelectAgeTier(tier) },
+                            onClick = {
+                                onSelectAgeTier(tier)
+                                onUpdateAge(tier.representativeAge)
+                            },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) OnboardingInk else SoftSurfaceTint,
+                            color = if (selected) OnboardingInk else NeutralToggleTrack,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = label,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.White else OnboardingInk
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) PureWhiteCard else OnboardingInk
                                 )
                             }
                         }
@@ -1107,15 +1494,10 @@ private fun Step1BasicProfileContent(
 
             HorizontalDivider(color = OnboardingDivider)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Have you trained before?",
-                    fontSize = 14.sp,
+                    text = "Fitness Level",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
@@ -1128,95 +1510,39 @@ private fun Step1BasicProfileContent(
                         Surface(
                             onClick = { onSelectExperienceLevel(lvl) },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) OnboardingInk else SoftSurfaceTint,
+                            color = if (selected) OnboardingInk else NeutralToggleTrack,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("onboarding_exp_${lvl.name.lowercase()}")
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                                 Text(
-                                    text = lvl.label,
+                                    text = lvl.challengeLabel,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.White else OnboardingInk,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) PureWhiteCard else OnboardingInk,
                                     maxLines = 1
                                 )
                             }
                         }
                     }
                 }
+                val levelShortCaption = when (experienceLevel) {
+                    ExperienceLevel.NEW_BEGINNER ->
+                        "Joint-safe machines or beginner bodyweight progressions."
+                    ExperienceLevel.BEGINNER_JOINT_SAFE ->
+                        "Balanced compound weights, cables, and full bodyweight sets."
+                    ExperienceLevel.INTERMEDIATE ->
+                        "Heavier compound lifts, strict pull-ups/dips, and skill work."
+                }
                 Text(
-                    text = "${experienceLevel.shortTag} • ${experienceLevel.paceBadgeLabel} — adjust any weight (+/- kg) anytime.",
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    text = levelShortCaption,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Normal,
                     color = TextSecondarySlate
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CleanMetricRowStepper(
-    label: String,
-    valueText: String,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = label,
-                fontSize = 13.sp,
-                color = TextSecondarySlate,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = valueText,
-                fontSize = 22.sp,
-                color = OnboardingInk,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(
-                onClick = onMinus,
-                shape = CircleShape,
-                color = SoftSurfaceTint,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = "Decrease $label",
-                        tint = OnboardingInk,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Surface(
-                onClick = onPlus,
-                shape = CircleShape,
-                color = SoftSurfaceTint,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Increase $label",
-                        tint = OnboardingInk,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
         }
     }
@@ -1243,29 +1569,35 @@ private fun CleanCompactMetricStepper(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = valueText,
-                fontSize = 20.sp,
+                fontFamily = JetBrainsMonoFamily,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                fontSize = 18.sp,
                 color = OnboardingInk,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
                     onClick = onMinus,
                     shape = CircleShape,
-                    color = SoftSurfaceTint,
-                    modifier = Modifier.size(40.dp)
+                    color = NeutralToggleTrack,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Remove,
                             contentDescription = "Decrease $label",
                             tint = OnboardingInk,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1273,15 +1605,15 @@ private fun CleanCompactMetricStepper(
                 Surface(
                     onClick = onPlus,
                     shape = CircleShape,
-                    color = SoftSurfaceTint,
-                    modifier = Modifier.size(40.dp)
+                    color = NeutralToggleTrack,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Increase $label",
                             tint = OnboardingInk,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1291,72 +1623,88 @@ private fun CleanCompactMetricStepper(
 }
 
 /**
- * STEP 2: CURRENT BODY — ALL 6 REALISTIC BODY BUILDS SHOWN WITH ACCURATE PARAMETRIC SILHOUETTES
- * Automatically synced with Step 1 Height & Weight when known, while keeping all 6 builds selectable.
+ * STEP 2: CURRENT BODY — CLEAN MONOCHROME CARDS, MATCHED BUILD AT TOP
  */
 @Composable
 private fun Step2UnbiasedCurrentBodyContent(
     measurementsKnown: Boolean,
+    useMetricUnits: Boolean = true,
     weightKg: Float,
     heightCm: Float,
     profileSex: BiologicalSex,
     selectedShapeId: String,
     onSelectShape: (StartingBodyOption) -> Unit
 ) {
+    val heightFormatted = if (useMetricUnits) {
+        "${heightCm.roundToInt()} cm"
+    } else {
+        val totalInches = (heightCm / 2.54f).roundToInt()
+        "${totalInches / 12}' ${totalInches % 12}\""
+    }
+    val weightFormatted = if (useMetricUnits) {
+        "${weightKg.roundToInt()} kg"
+    } else {
+        "${(weightKg * 2.20462f).roundToInt()} lb"
+    }
     val matchedId = remember(measurementsKnown, weightKg, heightCm) {
         if (measurementsKnown) SmartBodyMatcher.recommendStartingShapeId(weightKg, heightCm) else null
     }
     val biometricSnapshot = remember(measurementsKnown, weightKg, heightCm) {
         if (measurementsKnown) BiometricSilhouetteMath.analyze(weightKg = weightKg, heightCm = heightCm) else null
     }
-
-    StudioPageBannerHeader(
-        imageResId = WorkoutCoverResolver.bannerForOnboardingStep(2, profileSex),
-        eyebrowBadge = "STARTING POINT",
-        title = "Current Body",
-        subtitle = if (measurementsKnown) {
-            "Auto-matched to ${heightCm.roundToInt()} cm & ${weightKg.roundToInt()} kg — adjust below if your mirror look differs."
+    val orderedStartingBodies = remember(matchedId) {
+        val top = if (matchedId != null) {
+            SmartBodyMatcher.ALL_STARTING_BODIES.firstOrNull { it.id == matchedId }
         } else {
-            "No scale needed — pick the body build that looks closest to you in the mirror."
-        },
-        bannerHeightDp = 126,
-        trailingBadgeText = if (biometricSnapshot != null) "BMI ${biometricSnapshot.bmi}" else "6 Honest Builds"
+            null
+        }
+        if (top != null) {
+            listOf(top) + SmartBodyMatcher.ALL_STARTING_BODIES.filterNot { it.id == top.id }
+        } else {
+            SmartBodyMatcher.ALL_STARTING_BODIES
+        }
+    }
+
+    OnboardingCleanStepHeader(
+        title = "Current Body",
+        subtitle = "Pick the build closest to how you look today.",
+        trailingPill = if (biometricSnapshot != null) "BMI ${biometricSnapshot.bmi}" else null
     )
 
     if (measurementsKnown && matchedId != null && selectedShapeId != matchedId) {
         val matchedTitle = SmartBodyMatcher.ALL_STARTING_BODIES.firstOrNull { it.id == matchedId }?.simpleTitle ?: "Normal Build"
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0xFFFFFBEB),
-            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+            shape = RoundedCornerShape(12.dp),
+            color = SoftSurfaceTint,
+            border = BorderStroke(1.dp, CardBorderLight),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("card_biometric_mismatch_notice")
         ) {
             Text(
-                text = "Note: ${heightCm.roundToInt()} cm & ${weightKg.roundToInt()} kg (BMI ${biometricSnapshot?.bmi}) aligns with '$matchedTitle'. Your timeline will calibrate using your selected build.",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF92400E),
+                text = "Your timeline will calibrate to your selected build ($heightFormatted • $weightFormatted aligns with $matchedTitle).",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Normal,
+                color = TextSecondarySlate,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
             )
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SmartBodyMatcher.ALL_STARTING_BODIES.forEach { option ->
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        orderedStartingBodies.forEach { option ->
             val isSelected = selectedShapeId == option.id
             val isBiometricMatch = matchedId == option.id
 
             BodySelectionCard(
                 testTagId = option.id,
                 topBadge = if (isBiometricMatch) {
-                    "Matches ${heightCm.roundToInt()}cm • ${weightKg.roundToInt()}kg"
+                    "$heightFormatted • $weightFormatted Match"
                 } else {
                     null
                 },
-                topBadgeColor = Color(0xFF166534),
+                topBadgeColor = OnboardingInk,
                 title = option.simpleTitle,
                 description = option.plainCheck,
                 footerLine = null,
@@ -1365,7 +1713,6 @@ private fun Step2UnbiasedCurrentBodyContent(
                 accentColor = OnboardingInk,
                 isTargetCard = false,
                 isSelected = isSelected,
-                startingShapeIdForParametric = option.id,
                 onClick = { onSelectShape(option) }
             )
         }
@@ -1373,9 +1720,7 @@ private fun Step2UnbiasedCurrentBodyContent(
 }
 
 /**
- * STEP 3: YOUR GOAL + LIVE HONEST UN-SUGARCOATED TIMELINE
- * Zero "Recommended" badges. Users can choose Fat Loss, Recomp, V-Taper, Lean Abs, or Big Muscle freely,
- * and see the exact realistic timeline from their starting body to that goal immediately.
+ * STEP 3: YOUR GOAL — SELECTABLE GOALS FIRST (TOP OPTION SELECTED BY DEFAULT) + CALM MONOCHROME TIMELINE BELOW
  */
 @Composable
 private fun Step3DirectGoalAndHonestTimelineContent(
@@ -1396,6 +1741,19 @@ private fun Step3DirectGoalAndHonestTimelineContent(
         ?: SmartBodyMatcher.ALL_STARTING_BODIES[2]
     val activeTarget = targetOptions.firstOrNull { it.id == selectedGoalId } ?: targetOptions.first()
 
+    // Ensure the default recommended goal for this starting body sits right at Index 0 (the very top card)!
+    val defaultTopGoalId = remember(startingShapeId) {
+        SmartBodyMatcher.recommendDefaultGoalIdForShape(startingShapeId)
+    }
+    val orderedTargets = remember(targetOptions, defaultTopGoalId) {
+        val top = targetOptions.firstOrNull { it.id == defaultTopGoalId }
+        if (top != null) {
+            listOf(top) + targetOptions.filterNot { it.id == top.id }
+        } else {
+            targetOptions
+        }
+    }
+
     val liveTimeline = remember(
         startingShapeId,
         activeTarget.id,
@@ -1412,104 +1770,117 @@ private fun Step3DirectGoalAndHonestTimelineContent(
             daysPerWeek = daysPerWeek,
             weightKg = weightKg,
             heightCm = heightCm,
-            measurementsKnown = measurementsKnown
+            measurementsKnown = measurementsKnown,
+            biologicalSex = profileSex
         )
     }
 
-    StudioPageBannerHeader(
-        imageResId = WorkoutCoverResolver.bannerForOnboardingStep(3, profileSex),
-        eyebrowBadge = "TARGET TRANSFORMATION",
+    val bmi = remember(measurementsKnown, weightKg, heightCm) {
+        if (measurementsKnown && heightCm > 0f) {
+            weightKg / ((heightCm / 100f) * (heightCm / 100f))
+        } else {
+            null
+        }
+    }
+    val isUnderweightFatLossConflict = (startingShapeId == "shape_5_underweight" || (bmi != null && bmi < 19.0f)) &&
+        activeTarget.id == "goal_1_fat_loss"
+    val isHighBfSurplusConflict = (
+        startingShapeId in setOf("shape_1_high_bf", "shape_2_soft_midsection", "shape_7_short_stocky") ||
+            (bmi != null && bmi >= 27.5f)
+        ) && activeTarget.id == "goal_4_power_mass"
+    val recommendedTarget = orderedTargets.firstOrNull() ?: targetOptions.first()
+
+    OnboardingCleanStepHeader(
         title = "Your Goal",
-        subtitle = "Choose what you want to build from ${startOption.simpleTitle} — honest timeline below.",
-        bannerHeightDp = 126,
-        trailingBadgeText = liveTimeline.monthsRangeLabel
+        subtitle = "Choose your target physique from ${startOption.simpleTitle}.",
+        trailingPill = liveTimeline.monthsRangeLabel
     )
 
-    TransformationSilhouetteComparisonBanner(
-        currentBracket = currentBracket,
-        goalBracket = goalBracket,
-        sex = profileSex,
-        startPresetOverride = PhysiqueSilhouettePreset.fromCardId(startingShapeId),
-        goalPresetOverride = PhysiqueSilhouettePreset.fromCardId(activeTarget.id),
-        startTitleOverride = startOption.simpleTitle,
-        goalTitleOverride = activeTarget.titleFor(profileSex),
-        compactMode = true
-    )
-
-    // Live Honest, Un-Sugarcoated Biological Timeline Card (Borderless Elevated Surface)
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = PureWhiteCard,
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0E0F172A))
-            .testTag("card_honest_timeline_truth")
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+    if (isUnderweightFatLossConflict || isHighBfSurplusConflict) {
+        val conflictSpecificTag = if (isUnderweightFatLossConflict) {
+            "banner_pushback_underweight_fat_loss"
+        } else {
+            "banner_pushback_high_bf_surplus"
+        }
+        val pushbackHeadline = when {
+            isUnderweightFatLossConflict ->
+                "Coach Reality Check: Do Not Cut Weight on a Lean/Underweight Frame"
+            profileSex == BiologicalSex.FEMALE ->
+                "Coach Reality Check: Trim Waist First Before Curves & Glute Surplus"
+            else ->
+                "Coach Reality Check: Avoid Calorie Surplus Bulk at High Body Fat"
+        }
+        val pushbackExplanation = when {
+            isUnderweightFatLossConflict ->
+                "Cutting calories on an underweight or low-BMI frame strips lean muscle, hormones, and strength instead of building definition. Build lean muscle in a controlled surplus first."
+            profileSex == BiologicalSex.FEMALE ->
+                "Eating in a calorie surplus from a higher body-fat starting frame adds waist fat faster than glute shape. Prioritize high-protein fat loss and glute-focused lifting first so curves show cleanly."
+            else ->
+                "Bulking in a calorie surplus from a higher body-fat starting frame accelerates fat storage and insulin resistance before muscle shows. Prioritize fat-loss or recomposition first."
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = TimerAmberLight,
+            border = BorderStroke(1.5.dp, TimerAmber),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("banner_pushback_goal_conflict")
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp)
+                    .testTag(conflictSpecificTag),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "HONEST REALISTIC TIMELINE",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextSecondarySlate,
-                    letterSpacing = 0.6.sp
-                )
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = OnboardingInk
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.WarningAmber,
+                        contentDescription = "Coach Reality Check",
+                        tint = if (IsApexDarkTheme) TimerAmber else Color(0xFFB45309),
+                        modifier = Modifier.size(20.dp)
+                    )
                     Text(
-                        text = liveTimeline.monthsRangeLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        text = pushbackHeadline,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (IsApexDarkTheme) Color(0xFFFDE68A) else Color(0xFF92400E)
                     )
                 }
-            }
-
-            Text(
-                text = liveTimeline.honestTruthHeadline,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = OnboardingInk
-            )
-
-            Text(
-                text = liveTimeline.honestTruthBody,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = TextSecondarySlate
-            )
-
-            Text(
-                text = "First visible change: ${liveTimeline.firstVisibleMilestone}",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnboardingInk
-            )
-
-            if (liveTimeline.monthThreeFourCheckpoint.isNotBlank()) {
                 Text(
-                    text = liveTimeline.monthThreeFourCheckpoint,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1D4ED8)
+                    text = pushbackExplanation,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = if (IsApexDarkTheme) TextPrimarySlate else Color(0xFF78350F)
                 )
+                Button(
+                    onClick = { onSelectTarget(recommendedTarget) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OnboardingInk,
+                        contentColor = OnInvertedInk
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("btn_use_recommended_goal")
+                ) {
+                    Text(
+                        text = "Switch to Recommended: ${recommendedTarget.titleFor(profileSex)}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        targetOptions.forEach { target ->
+    // 1. Goal Selection Cards FIRST (Top card is the default selected option; zero rainbow clutter)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        orderedTargets.forEach { target ->
             val isSelected = activeTarget.id == target.id
             BodySelectionCard(
                 testTagId = target.id,
@@ -1527,10 +1898,379 @@ private fun Step3DirectGoalAndHonestTimelineContent(
             )
         }
     }
+
+    // 2. Calm, Compact Monochrome Timeline Summary Card BELOW choices
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_honest_timeline_truth")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "ESTIMATED TIMELINE",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondarySlate,
+                    letterSpacing = 0.4.sp
+                )
+                Text(
+                    text = "${startOption.simpleTitle} → ${activeTarget.titleFor(profileSex)}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnboardingInk,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("timeline_three_stage_bar"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "First Shift" to liveTimeline.firstVisibleRangeLabel,
+                    "Midpoint" to liveTimeline.midpointRangeLabel,
+                    "Full Goal" to liveTimeline.monthsRangeLabel
+                ).forEachIndexed { idx, (stageLabel, rangeValue) ->
+                    val isFinal = idx == 2
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isFinal) OnboardingInk else SoftSurfaceTint,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stageLabel,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isFinal) PureWhiteCard.copy(alpha = 0.85f) else TextSecondarySlate,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = rangeValue,
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isFinal) PureWhiteCard else OnboardingInk,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "First visible change: ${liveTimeline.firstVisibleMilestone}",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Normal,
+                color = TextSecondarySlate
+            )
+        }
+    }
+
+    val isFatReductionPriorityBuild = startingShapeId in setOf(
+        "shape_1_high_bf",
+        "shape_2_soft_midsection",
+        "shape_7_short_stocky"
+    )
+    if (isFatReductionPriorityBuild) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = PureWhiteCard,
+            border = BorderStroke(1.dp, CardBorderLight),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("card_obese_phase1_priority")
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "Phase 1 Focus: Joint-Safe Fat Loss First",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OnboardingInk
+                )
+                Text(
+                    text = "Workouts prioritize low-impact compound fat burn first before heavy muscle isolation.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = TextSecondarySlate
+                )
+            }
+        }
+    }
+
+    // 3. Consultative Obstacle Mirror + Visual Trajectory Contrast (Guessing Alone vs Apex Protocol)
+    OnboardingObstacleTrajectoryMirrorCard(
+        targetTitle = activeTarget.titleFor(profileSex),
+        timelineRangeLabel = liveTimeline.monthsRangeLabel
+    )
+}
+
+@Composable
+private fun OnboardingObstacleTrajectoryMirrorCard(
+    targetTitle: String,
+    timelineRangeLabel: String
+) {
+    val obstacles = remember {
+        listOf(
+            "busy" to "Busy schedule",
+            "meals" to "Confusing meals",
+            "momentum" to "Losing momentum",
+            "guessing" to "Guessing workouts"
+        )
+    }
+    var selectedObstacleId by rememberSaveable { mutableStateOf("momentum") }
+
+    val antidoteCopy = when (selectedObstacleId) {
+        "busy" -> "Apex auto-adapts busy days into 15-min Express or Home workouts so you never fall off."
+        "meals" -> "Your daily protein & local whole-food portions scale automatically to your exact body."
+        "guessing" -> "Every set, weight, rest timer, and progression jump is mapped out before you step in."
+        else -> "Live voice coaching, persistent reminders, and weekly adaptation keep results climbing past Week 3."
+    }
+
+    val curveAccent = PrimaryActionBlue
+    val mutedLineColor = TextSecondarySlate.copy(alpha = 0.45f)
+    val gridLineColor = OnboardingDivider
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_onboarding_trajectory_mirror")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = "WHAT USUALLY STALLS YOU?",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp,
+                    color = TextSecondarySlate
+                )
+                Text(
+                    text = "Tap your biggest barrier so your plan solves it from Day 1.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = OnboardingInk,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                obstacles.chunked(2).forEach { rowPair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPair.forEach { (id, label) ->
+                            val active = selectedObstacleId == id
+                            Surface(
+                                onClick = { selectedObstacleId = id },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (active) OnboardingInk else SoftSurfaceTint,
+                                border = BorderStroke(1.dp, if (active) OnboardingInk else CardBorderLight),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("chip_onboarding_stall_$id")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) OnInvertedInk else OnboardingInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Visual Trajectory Contrast Chart (Guessing Alone vs Calibrated Apex Protocol)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SoftSurfaceTint,
+                border = BorderStroke(1.dp, CardBorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "YOUR TRAJECTORY",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = TextSecondarySlate
+                        )
+                        Text(
+                            text = timelineRangeLabel,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = curveAccent
+                        )
+                    }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(92.dp)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        val padX = 12f
+                        val padTop = 14f
+                        val padBottom = 14f
+                        val usableW = w - padX * 2f
+                        val usableH = h - padTop - padBottom
+
+                        // Subtle horizontal baseline grid
+                        listOf(0.25f, 0.55f, 0.85f).forEach { frac ->
+                            val y = padTop + usableH * frac
+                            drawLine(
+                                color = gridLineColor,
+                                start = Offset(padX, y),
+                                end = Offset(w - padX, y),
+                                strokeWidth = 1.5f
+                            )
+                        }
+
+                        // Dashed "Guessing Alone" curve (starts hopeful, stalls & drops at Week 3)
+                        val guessPath = Path().apply {
+                            moveTo(padX, padTop + usableH * 0.82f)
+                            cubicTo(
+                                padX + usableW * 0.25f, padTop + usableH * 0.55f,
+                                padX + usableW * 0.45f, padTop + usableH * 0.88f,
+                                padX + usableW * 0.72f, padTop + usableH * 0.76f
+                            )
+                            lineTo(w - padX, padTop + usableH * 0.84f)
+                        }
+                        drawPath(
+                            path = guessPath,
+                            color = mutedLineColor,
+                            style = Stroke(
+                                width = 3.5f,
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                            )
+                        )
+
+                        // Solid "Apex Protocol" steady ascending curve
+                        val apexPath = Path().apply {
+                            moveTo(padX, padTop + usableH * 0.82f)
+                            cubicTo(
+                                padX + usableW * 0.30f, padTop + usableH * 0.64f,
+                                padX + usableW * 0.62f, padTop + usableH * 0.24f,
+                                w - padX, padTop + usableH * 0.12f
+                            )
+                        }
+                        drawPath(
+                            path = apexPath,
+                            color = curveAccent,
+                            style = Stroke(width = 5f, cap = StrokeCap.Round)
+                        )
+
+                        // Start & Target endpoint markers
+                        drawCircle(
+                            color = curveAccent,
+                            radius = 6f,
+                            center = Offset(padX, padTop + usableH * 0.82f)
+                        )
+                        drawCircle(
+                            color = curveAccent.copy(alpha = 0.22f),
+                            radius = 13f,
+                            center = Offset(w - padX, padTop + usableH * 0.12f)
+                        )
+                        drawCircle(
+                            color = curveAccent,
+                            radius = 6.5f,
+                            center = Offset(w - padX, padTop + usableH * 0.12f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "— Calibrated Apex Plan",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = curveAccent
+                        )
+                        Text(
+                            text = "--- Guessing alone",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondarySlate
+                        )
+                    }
+
+                    HorizontalDivider(color = OnboardingDivider)
+
+                    Text(
+                        text = antidoteCopy,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        color = OnboardingInk,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
- * STEP 4: DEDICATED WEEKLY ROUTINE & ENVIRONMENT STEP
+ * STEP 4: WEEKLY SCHEDULE & ENVIRONMENT — CLEAN MONOCHROME CARDS
  */
 @Composable
 private fun Step4WeeklyRoutineContent(
@@ -1545,12 +2285,14 @@ private fun Step4WeeklyRoutineContent(
     workoutReminderEnabled: Boolean = false,
     workoutReminderHour: Int = 17,
     workoutReminderMinute: Int = 30,
+    use24HourClock: Boolean = false,
     onSelectFrequency: (WeeklyFrequency) -> Unit,
     onToggleRestDay: (Int) -> Unit,
     onSelectEnvironment: (TrainingEnvironment) -> Unit,
     onSelectPlanStartOption: (PlanStartOption) -> Unit = {},
     onSelectCustomStartDate: (LocalDate) -> Unit = {},
-    onSelectFreeTimeReminder: (Int, Int, Boolean) -> Unit = { _, _, _ -> }
+    onSelectFreeTimeReminder: (Int, Int, Boolean) -> Unit = { _, _, _ -> },
+    onSetUse24HourClock: (Boolean) -> Unit = {}
 ) {
     val advice = remember(report.metabolicDirection, experienceLevel, selectedFrequency) {
         CoachTruthAndSplitAdvisor.adviseBestFrequency(
@@ -1588,6 +2330,8 @@ private fun Step4WeeklyRoutineContent(
             title = "Workout Reminder",
             initialHour = workoutReminderHour,
             initialMinute = workoutReminderMinute,
+            use24HourFormat = use24HourClock,
+            onToggle24HourFormat = onSetUse24HourClock,
             onTimeConfirmed = { h, m ->
                 showExactTimePicker = false
                 onSelectFreeTimeReminder(h, m, true)
@@ -1596,27 +2340,23 @@ private fun Step4WeeklyRoutineContent(
         )
     }
 
-    val envCoverRes = WorkoutCoverResolver.bannerForOnboardingStep(4, profileSex, trainingEnvironment)
-
-    StudioPageBannerHeader(
-        imageResId = envCoverRes,
-        eyebrowBadge = "YOUR SCHEDULE",
-        title = "Schedule & Reminder",
-        subtitle = "Set where you train, your Day 1 date, weekly free days, and exact workout time.",
-        bannerHeightDp = 114,
-        trailingBadgeText = "${selectedFrequency.daysCount}d / Wk"
+    OnboardingCleanStepHeader(
+        title = "Weekly Schedule",
+        subtitle = "Choose where you train, your start date, and workout days.",
+        trailingPill = "${selectedFrequency.daysCount}d / wk"
     )
 
-    // 1. Compact Gym vs Home Switcher
+    // 1. Gym vs Home Switcher
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFFE6ECF4),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
@@ -1626,9 +2366,8 @@ private fun Step4WeeklyRoutineContent(
                 val selected = trainingEnvironment == env
                 Surface(
                     onClick = { onSelectEnvironment(env) },
-                    shape = RoundedCornerShape(11.dp),
-                    color = if (selected) PureWhiteCard else Color.Transparent,
-                    shadowElevation = if (selected) 2.dp else 0.dp,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) OnboardingInk else Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
@@ -1640,15 +2379,15 @@ private fun Step4WeeklyRoutineContent(
                         Icon(
                             imageVector = pair.second,
                             contentDescription = null,
-                            tint = if (selected) OnboardingInk else TextSecondarySlate,
+                            tint = if (selected) PureWhiteCard else TextSecondarySlate,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = pair.first,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) OnboardingInk else TextSecondarySlate
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) PureWhiteCard else TextSecondarySlate
                         )
                     }
                 }
@@ -1656,17 +2395,17 @@ private fun Step4WeeklyRoutineContent(
         }
     }
 
-    // 2. Starting Day (Today, Tomorrow, or Exact Calendar Date)
+    // 2. Day 1 Start Date
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0E0F172A))
             .testTag("card_onboarding_start_option")
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -1675,16 +2414,16 @@ private fun Step4WeeklyRoutineContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Day 1 Start Date",
-                    fontSize = 15.sp,
+                    text = "Start Date",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
                 Text(
                     text = startSummaryBadge,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1D63ED)
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondarySlate
                 )
             }
 
@@ -1695,30 +2434,19 @@ private fun Step4WeeklyRoutineContent(
                 val isTodayActive = matchedStartOption == PlanStartOption.START_TODAY
                 Surface(
                     onClick = { onSelectPlanStartOption(PlanStartOption.START_TODAY) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isTodayActive) OnboardingInk else SoftSurfaceTint,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isTodayActive) OnboardingInk else NeutralToggleTrack,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("chip_start_option_start_today")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                         Text(
                             text = "Today",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isTodayActive) Color.White else OnboardingInk,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Day 1 now",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isTodayActive) Color.White.copy(alpha = 0.85f) else TextSecondarySlate,
+                            fontWeight = if (isTodayActive) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isTodayActive) PureWhiteCard else OnboardingInk,
                             maxLines = 1
                         )
                     }
@@ -1727,30 +2455,19 @@ private fun Step4WeeklyRoutineContent(
                 val isTomorrowActive = matchedStartOption == PlanStartOption.START_TOMORROW
                 Surface(
                     onClick = { onSelectPlanStartOption(PlanStartOption.START_TOMORROW) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isTomorrowActive) OnboardingInk else SoftSurfaceTint,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isTomorrowActive) OnboardingInk else NeutralToggleTrack,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("chip_start_option_start_tomorrow")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                         Text(
                             text = "Tomorrow",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isTomorrowActive) Color.White else OnboardingInk,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Fresh start",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isTomorrowActive) Color.White.copy(alpha = 0.85f) else TextSecondarySlate,
+                            fontWeight = if (isTomorrowActive) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isTomorrowActive) PureWhiteCard else OnboardingInk,
                             maxLines = 1
                         )
                     }
@@ -1758,64 +2475,54 @@ private fun Step4WeeklyRoutineContent(
 
                 Surface(
                     onClick = { showStartDatePicker = true },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isCustomCalendarDate) OnboardingInk else SoftSurfaceTint,
-                    border = if (isCustomCalendarDate) null else BorderStroke(1.dp, CardBorderLight),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isCustomCalendarDate) OnboardingInk else NeutralToggleTrack,
                     modifier = Modifier
-                        .weight(1.25f)
+                        .weight(1.2f)
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_onboarding_pick_start_date")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
                             contentDescription = "Choose calendar date",
-                            tint = if (isCustomCalendarDate) Color.White else OnboardingInk,
-                            modifier = Modifier.size(16.dp)
+                            tint = if (isCustomCalendarDate) PureWhiteCard else OnboardingInk,
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = if (isCustomCalendarDate) {
-                                    PlanStartOption.formatShortCustomDateLabel(planStartDateIso, today)
-                                } else {
-                                    "Calendar"
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isCustomCalendarDate) Color.White else OnboardingInk,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "Pick exact date",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isCustomCalendarDate) Color.White.copy(alpha = 0.85f) else TextSecondarySlate,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = if (isCustomCalendarDate) {
+                                PlanStartOption.formatShortCustomDateLabel(planStartDateIso, today)
+                            } else {
+                                "Calendar"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = if (isCustomCalendarDate) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isCustomCalendarDate) PureWhiteCard else OnboardingInk,
+                            maxLines = 1
+                        )
                     }
                 }
             }
         }
     }
 
-    // 3. Unified Weekly Training Days & Pace Card (No duplicate 4-row radio list!)
+    // 3. Weekly Training Days
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0E0F172A))
             .testTag("onboarding_rest_day_picker_card")
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1823,45 +2530,43 @@ private fun Step4WeeklyRoutineContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Weekly Training Days",
-                    fontSize = 15.sp,
+                    text = "Training Days",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
                 Text(
-                    text = "Ideal: ${advice.recommendedFrequency.daysCount}d / wk",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "Suggested: ${advice.recommendedFrequency.daysCount}d / wk",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
                     color = TextSecondarySlate
                 )
             }
 
-            // Compact 1-Row Quick Pace Selector (3d / 4d / 5d / 6d)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 WeeklyFrequency.entries.forEach { freq ->
                     val selected = selectedFrequency == freq
-                    val isIdeal = freq == advice.recommendedFrequency
                     Surface(
                         onClick = { onSelectFrequency(freq) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) OnboardingInk else SoftSurfaceTint,
+                        color = if (selected) OnboardingInk else NeutralToggleTrack,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("frequency_card_${freq.daysCount}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
                         ) {
                             Text(
-                                text = if (isIdeal) "${freq.daysCount} Days ★" else "${freq.daysCount} Days",
+                                text = "${freq.daysCount} Days",
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (selected) Color.White else OnboardingInk,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) PureWhiteCard else OnboardingInk,
                                 maxLines = 1
                             )
                         }
@@ -1869,7 +2574,93 @@ private fun Step4WeeklyRoutineContent(
                 }
             }
 
-            // 7-Day Tap-to-Toggle Strip (Mon..Sun)
+            // Live Coach Strategy Note reacting immediately to environment + weekly frequency
+            val envPhrase = if (trainingEnvironment == TrainingEnvironment.GYM) "in the gym" else "at home"
+            val coachSplitInsight = when (selectedFrequency.daysCount) {
+                3 -> "Coach Note: 3 focused sessions $envPhrase give you full-body stimulus with maximum recovery — built to survive your busiest weeks."
+                4 -> "Coach Note: 4 days $envPhrase is the gold-standard balance — every muscle group gets trained twice weekly with 72h recovery."
+                5 -> "Coach Note: 5 days $envPhrase lets us split push, pull, legs, and weak-points cleanly so no single session drags past 45 minutes."
+                else -> "Coach Note: 6 days $envPhrase maximizes weekly volume — we pair high-output sessions with built-in deload pacing."
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = InnerFrameSurface,
+                border = BorderStroke(1.dp, InnerFrameBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_onboarding_step4_coach_note")
+            ) {
+                Text(
+                    text = coachSplitInsight,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = OnboardingInk,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+
+            if (experienceLevel == ExperienceLevel.NEW_BEGINNER && selectedFrequency == WeeklyFrequency.SIX_DAYS) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = TimerAmberLight,
+                    border = BorderStroke(1.5.dp, TimerAmber),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("banner_pushback_beginner_6days")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WarningAmber,
+                                contentDescription = "Beginner Burnout Warning",
+                                tint = if (IsApexDarkTheme) TimerAmber else Color(0xFFB45309),
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = "Recovery Advice",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (IsApexDarkTheme) Color(0xFFFDE68A) else Color(0xFF92400E)
+                            )
+                        }
+                        Text(
+                            text = "6 days/week as a Beginner causes burnout and joint fatigue by Week 3. Recommended: 4 Days/Week.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (IsApexDarkTheme) TextPrimarySlate else Color(0xFF78350F)
+                        )
+                        Button(
+                            onClick = { onSelectFrequency(WeeklyFrequency.FOUR_DAYS) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = OnboardingInk,
+                                contentColor = OnInvertedInk
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("btn_use_recommended_4_days")
+                        ) {
+                            Text(
+                                text = "Use Recommended 4 Days",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1880,10 +2671,10 @@ private fun Step4WeeklyRoutineContent(
                     Surface(
                         onClick = { onToggleRestDay(iso) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isTrain) OnboardingInk else SoftSurfaceTint,
+                        color = if (isTrain) OnboardingInk else NeutralToggleTrack,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .defaultMinSize(minHeight = 50.dp)
                             .testTag("onboarding_rest_chip_$iso")
                     ) {
                         Column(
@@ -1893,41 +2684,34 @@ private fun Step4WeeklyRoutineContent(
                         ) {
                             Text(
                                 text = shortName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isTrain) Color.White else OnboardingInk
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isTrain) PureWhiteCard else OnboardingInk
                             )
                             Text(
-                                text = if (isTrain) "Train" else "Rest",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isTrain) Color.White.copy(alpha = 0.88f) else TextSecondarySlate
+                                text = if (isTrain) "On" else "Off",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = if (isTrain) PureWhiteCard.copy(alpha = 0.85f) else TextSecondarySlate
                             )
                         }
                     }
                 }
             }
-
-            Text(
-                text = "Train: ${WeeklySchedulePlanner.formatTrainDaysSummary(restDaysIso)}  •  Rest: ${WeeklySchedulePlanner.formatRestDaysSummary(restDaysIso)}",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextSecondarySlate
-            )
         }
     }
 
-    // 4. Exact Workout Reminder Time (Interactive Clock Picker + Quick 8 AM / 9 PM Chips)
+    // 4. Workout Reminder Time
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0E0F172A))
             .testTag("card_onboarding_free_time")
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -1936,8 +2720,8 @@ private fun Step4WeeklyRoutineContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Workout Reminder Time",
-                    fontSize = 15.sp,
+                    text = "Daily Reminder",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnboardingInk
                 )
@@ -1950,11 +2734,13 @@ private fun Step4WeeklyRoutineContent(
                         )
                     },
                     shape = RoundedCornerShape(999.dp),
-                    color = if (workoutReminderEnabled) Color(0xFFE8F1FE) else SoftSurfaceTint,
-                    modifier = Modifier.testTag("chip_free_time_off")
+                    color = if (workoutReminderEnabled) OnboardingInk else NeutralToggleTrack,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 60.dp, minHeight = 48.dp)
+                        .testTag("chip_free_time_off")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -1963,73 +2749,74 @@ private fun Step4WeeklyRoutineContent(
                                 imageVector = Icons.Default.NotificationsOff,
                                 contentDescription = null,
                                 tint = TextSecondarySlate,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                         Text(
-                            text = if (workoutReminderEnabled) "Alert On" else "Silent",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (workoutReminderEnabled) Color(0xFF1D63ED) else TextSecondarySlate
+                            text = if (workoutReminderEnabled) "On" else "Off",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (workoutReminderEnabled) PureWhiteCard else TextSecondarySlate
                         )
                     }
                 }
             }
 
-            // Prominent Exact Clock Picker Button
             Surface(
                 onClick = { showExactTimePicker = true },
-                shape = RoundedCornerShape(12.dp),
-                color = if (workoutReminderEnabled) OnboardingInk else SoftSurfaceTint,
-                border = if (workoutReminderEnabled) null else BorderStroke(1.dp, CardBorderLight),
+                shape = RoundedCornerShape(10.dp),
+                color = InnerFrameSurface,
+                border = BorderStroke(1.dp, CardBorderLight),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 50.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("btn_onboarding_pick_exact_time")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Schedule,
-                            contentDescription = "Choose exact reminder time",
-                            tint = if (workoutReminderEnabled) Color.White else OnboardingInk,
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = "Choose reminder time",
+                            tint = OnboardingInk,
+                            modifier = Modifier.size(17.dp)
                         )
                         Text(
                             text = if (workoutReminderEnabled) {
-                                ApexNotificationScheduler.formatTime12h(workoutReminderHour, workoutReminderMinute)
+                                ApexNotificationScheduler.formatTime(workoutReminderHour, workoutReminderMinute, use24HourClock)
                             } else {
-                                "Reminders Off (${ApexNotificationScheduler.formatTime12h(workoutReminderHour, workoutReminderMinute)})"
+                                "Off (${ApexNotificationScheduler.formatTime(workoutReminderHour, workoutReminderMinute, use24HourClock)})"
                             },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (workoutReminderEnabled) Color.White else OnboardingInk
+                            fontFamily = JetBrainsMonoFamily,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OnboardingInk
                         )
                     }
                     Text(
-                        text = "Pick Exact Time",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (workoutReminderEnabled) Color.White.copy(alpha = 0.88f) else Color(0xFF1D63ED)
+                        text = "Change",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OnboardingInk
                     )
                 }
             }
 
-            data class FreeTimePreset(val tag: String, val sub: String, val h: Int, val m: Int)
+            data class FreeTimePreset(val tag: String, val h: Int, val m: Int)
             val timePresets = listOf(
-                FreeTimePreset("morning", "8:00 AM", 8, 0),
-                FreeTimePreset("midday", "12:30 PM", 12, 30),
-                FreeTimePreset("evening", "5:30 PM", 17, 30),
-                FreeTimePreset("night", "9:00 PM", 21, 0)
+                FreeTimePreset("morning", 8, 0),
+                FreeTimePreset("midday", 12, 30),
+                FreeTimePreset("evening", 17, 30),
+                FreeTimePreset("night", 21, 0)
             )
 
             Row(
@@ -2040,24 +2827,27 @@ private fun Step4WeeklyRoutineContent(
                     val isSelected = workoutReminderEnabled &&
                         workoutReminderHour == preset.h &&
                         workoutReminderMinute == preset.m
+                    val presetLabel = ApexNotificationScheduler.formatTime(preset.h, preset.m, use24HourClock)
                     Surface(
                         onClick = { onSelectFreeTimeReminder(preset.h, preset.m, true) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) Color(0xFF1D63ED) else SoftSurfaceTint,
+                        color = if (isSelected) OnboardingInk else NeutralToggleTrack,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 42.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("chip_free_time_${preset.tag}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp)
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
                         ) {
                             Text(
-                                text = preset.sub,
+                                text = presetLabel,
+                                fontFamily = JetBrainsMonoFamily,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) Color.White else OnboardingInk,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) PureWhiteCard else OnboardingInk,
                                 maxLines = 1
                             )
                         }
@@ -2069,12 +2859,14 @@ private fun Step4WeeklyRoutineContent(
 }
 
 /**
- * STEP 5: HONEST PLAN & TIMELINE SUMMARY
+ * STEP 5: YOUR PLAN SUMMARY — DIVIDED INTO 3 CLEAN, NON-REPETITIVE MONOCHROME CARDS
  */
 @Composable
 private fun Step5BlueprintSummaryContent(
+    userFirstName: String = "",
     report: com.example.domain.CalibrationGapReport,
     measurementsKnown: Boolean,
+    useMetricUnits: Boolean = true,
     profileSex: BiologicalSex,
     ageTier: AgeTier,
     experienceLevel: ExperienceLevel,
@@ -2083,170 +2875,491 @@ private fun Step5BlueprintSummaryContent(
     selectedFrequency: WeeklyFrequency,
     restDaysIso: Set<Int>,
     trainingEnvironment: TrainingEnvironment = TrainingEnvironment.GYM,
-    planStartDateIso: String = ""
+    planStartDateIso: String = "",
+    selectedCoachPersona: com.example.domain.CoachPersona = com.example.domain.CoachPersona.MILITARY_DRILL,
+    isProUnlocked: Boolean = false,
+    onStartProTrialFromOnboarding: () -> Unit = {}
 ) {
     val startOption = SmartBodyMatcher.ALL_STARTING_BODIES.firstOrNull { it.id == startingShapeId }
         ?: SmartBodyMatcher.ALL_STARTING_BODIES[2]
 
     val goalDirectionLabel = when (report.metabolicDirection) {
         MetabolicDirection.GAIN_LEAN_MASS -> "Muscle Gain"
-        MetabolicDirection.BODY_RECOMP -> "Lose Fat + Build Muscle"
-        MetabolicDirection.CUT_FAT -> "Fat Loss & Muscle Tone"
+        MetabolicDirection.BODY_RECOMP -> "Body Recomp"
+        MetabolicDirection.CUT_FAT -> "Fat Loss & Tone"
+    }
+
+    val startWeightText = if (useMetricUnits) {
+        "${report.currentWeightKg.roundToInt()} kg"
+    } else {
+        "${(report.currentWeightKg * 2.20462f).roundToInt()} lb"
+    }
+    val goalWeightText = if (useMetricUnits) {
+        "${report.targetBodyweightKg.roundToInt()} kg"
+    } else {
+        "${(report.targetBodyweightKg * 2.20462f).roundToInt()} lb"
     }
 
     val startBannerLabel = if (measurementsKnown) {
-        "${report.currentWeightKg.roundToInt()} kg • ${startOption.simpleTitle}"
+        "$startWeightText • ${startOption.simpleTitle}"
     } else {
         startOption.simpleTitle
     }
     val goalBannerLabel = if (measurementsKnown) {
-        "${report.targetBodyweightKg.roundToInt()} kg • ${targetOption.titleFor(profileSex)}"
+        "$goalWeightText • ${targetOption.titleFor(profileSex)}"
     } else {
         targetOption.titleFor(profileSex)
     }
     val startWhen = PlanStartOption.formatPlanStartSummary(planStartDateIso)
+    val placeLabel = if (trainingEnvironment == TrainingEnvironment.HOME) "At Home" else "Full Gym"
 
-    StudioPageBannerHeader(
-        imageResId = WorkoutCoverResolver.bannerForOnboardingStep(5, profileSex, trainingEnvironment),
-        eyebrowBadge = "READY TO TRAIN TOGETHER",
-        title = "Your Honest Plan",
-        subtitle = "$startWhen  •  ${selectedFrequency.daysCount}d/wk  •  Train: ${WeeklySchedulePlanner.formatTrainDaysSummary(restDaysIso)}",
-        bannerHeightDp = 128,
-        trailingBadgeText = goalDirectionLabel
+    val personalizedTitle = userFirstName.trim().takeIf { it.isNotBlank() }?.let { "$it's Blueprint" } ?: "Your Blueprint"
+    OnboardingCleanStepHeader(
+        title = personalizedTitle,
+        subtitle = "Built around your body, schedule, and voice coach.",
+        trailingPill = goalDirectionLabel
     )
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = PureWhiteCard,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp), spotColor = Color(0x100F172A))
-            .testTag("compact_truth_box")
+            .testTag("compact_truth_box"),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        // CARD 1: Visual Transformation (Now -> Goal)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PureWhiteCard,
+            border = BorderStroke(1.dp, CardBorderLight),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            TransformationSilhouetteComparisonBanner(
-                currentBracket = report.currentBracket,
-                goalBracket = report.goalBracket,
-                sex = profileSex,
-                startPresetOverride = PhysiqueSilhouettePreset.fromCardId(startingShapeId),
-                goalPresetOverride = PhysiqueSilhouettePreset.fromCardId(targetOption.id),
-                startTitleOverride = startBannerLabel,
-                goalTitleOverride = goalBannerLabel,
-                compactMode = true
-            )
-
-            HorizontalDivider(color = OnboardingDivider)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BlueprintStatColumn(
-                    label = "DAILY CALORIES",
-                    value = "${report.caloricDeficitCeilingKcal}",
-                    unit = "kcal / day",
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(38.dp)
-                        .background(OnboardingDivider)
-                )
-                BlueprintStatColumn(
-                    label = "DAILY PROTEIN",
-                    value = "${report.dailyProteinFloorGrams}g",
-                    unit = "minimum",
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(38.dp)
-                        .background(OnboardingDivider)
-                )
-                BlueprintStatColumn(
-                    label = "FULL GOAL TIME",
-                    value = report.honestTimeline.monthsRangeLabel,
-                    unit = "honest pace",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            HorizontalDivider(color = OnboardingDivider)
-
-            // Un-sugarcoated reality note
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = SoftSurfaceTint,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = report.honestTimeline.honestTruthHeadline,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = OnboardingInk
+                        text = "TRANSFORMATION",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondarySlate,
+                        letterSpacing = 0.4.sp
                     )
                     Text(
-                        text = report.honestTimeline.honestTruthBody,
+                        text = "$placeLabel • ${selectedFrequency.daysCount}d / wk",
                         fontSize = 12.sp,
-                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OnboardingInk
+                    )
+                }
+
+                TransformationSilhouetteComparisonBanner(
+                    currentBracket = report.currentBracket,
+                    goalBracket = report.goalBracket,
+                    sex = profileSex,
+                    startPresetOverride = PhysiqueSilhouettePreset.fromCardId(startingShapeId),
+                    goalPresetOverride = PhysiqueSilhouettePreset.fromCardId(targetOption.id),
+                    startTitleOverride = startBannerLabel,
+                    goalTitleOverride = goalBannerLabel,
+                    compactMode = true
+                )
+
+                HorizontalDivider(color = OnboardingDivider)
+
+                // Custom Canvas Personal Transformation Curve (Today -> First Shift -> Target Goal)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("blueprint_trajectory_curve"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val accent = PrimaryActionBlue
+                    val grid = OnboardingDivider
+                    val isGaining = report.metabolicDirection == MetabolicDirection.GAIN_LEAN_MASS
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(68.dp)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        val padX = 14f
+                        val padTop = 12f
+                        val padBottom = 12f
+                        val usableW = w - padX * 2f
+                        val usableH = h - padTop - padBottom
+
+                        // Subtle horizontal telemetry guide
+                        drawLine(
+                            color = grid,
+                            start = Offset(padX, padTop + usableH * 0.5f),
+                            end = Offset(w - padX, padTop + usableH * 0.5f),
+                            strokeWidth = 1.5f
+                        )
+
+                        val startY = if (isGaining) padTop + usableH * 0.85f else padTop + usableH * 0.16f
+                        val midY = if (isGaining) padTop + usableH * 0.52f else padTop + usableH * 0.48f
+                        val endY = if (isGaining) padTop + usableH * 0.14f else padTop + usableH * 0.86f
+
+                        val curvePath = Path().apply {
+                            moveTo(padX, startY)
+                            cubicTo(
+                                padX + usableW * 0.32f, startY,
+                                padX + usableW * 0.58f, endY,
+                                w - padX, endY
+                            )
+                        }
+                        val fillPath = Path().apply {
+                            addPath(curvePath)
+                            lineTo(w - padX, h - padBottom)
+                            lineTo(padX, h - padBottom)
+                            close()
+                        }
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(accent.copy(alpha = 0.20f), Color.Transparent)
+                            )
+                        )
+                        drawPath(
+                            path = curvePath,
+                            color = accent,
+                            style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+                        )
+
+                        // Start, First Shift, and Goal milestone nodes
+                        drawCircle(color = accent, radius = 5.5f, center = Offset(padX, startY))
+                        drawCircle(color = accent.copy(alpha = 0.7f), radius = 4.5f, center = Offset(padX + usableW * 0.42f, midY))
+                        drawCircle(color = accent.copy(alpha = 0.22f), radius = 12f, center = Offset(w - padX, endY))
+                        drawCircle(color = accent, radius = 6f, center = Offset(w - padX, endY))
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (measurementsKnown) "Today • $startWeightText" else "Today",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondarySlate
+                        )
+                        Text(
+                            text = report.honestTimeline.firstVisibleRangeLabel,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondarySlate
+                        )
+                        Text(
+                            text = if (measurementsKnown) "Goal • $goalWeightText" else report.honestTimeline.monthsRangeLabel,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryActionBlue
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = OnboardingDivider)
+
+                // Unified 3-Column Daily Targets Strip (zero redundant stacked card wall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BlueprintStatColumn(
+                        label = "CALORIES",
+                        value = "${report.caloricDeficitCeilingKcal}",
+                        unit = "kcal / day",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(34.dp)
+                            .background(OnboardingDivider)
+                    )
+                    BlueprintStatColumn(
+                        label = "PROTEIN",
+                        value = "${report.dailyProteinFloorGrams}g",
+                        unit = "daily min",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(34.dp)
+                            .background(OnboardingDivider)
+                    )
+                    BlueprintStatColumn(
+                        label = "TIMELINE",
+                        value = report.honestTimeline.monthsRangeLabel,
+                        unit = "realistic",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (!measurementsKnown) {
+                    Text(
+                        text = "Estimated from your body type — add weight & height in Settings anytime for exact macros.",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = TimerAmber,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("txt_step6_estimated_macros_note")
+                    )
+                }
+
+                HorizontalDivider(color = OnboardingDivider)
+
+                // 4-Week Progression Roadmap Preview (Shows how Week 1 Free evolves into Weeks 2–4 Overload)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("blueprint_four_week_roadmap"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "YOUR 4-WEEK PROGRESSION ROADMAP",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.7.sp,
                         color = TextSecondarySlate
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            Triple("W1", "Foundation", true),
+                            Triple("W2", "Volume", isProUnlocked),
+                            Triple("W3", "Overload", isProUnlocked),
+                            Triple("W4", "Peak Cut", isProUnlocked)
+                        ).forEach { (wk, phase, unlocked) ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(
+                                        if (wk == "W1") PrimaryActionBlue.copy(alpha = 0.14f) else SoftSurfaceTint,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (wk == "W1") PrimaryActionBlue.copy(alpha = 0.45f) else OnboardingDivider,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = wk,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (wk == "W1") PrimaryActionBlue else OnboardingInk
+                                )
+                                Text(
+                                    text = phase,
+                                    fontSize = 10.sp,
+                                    color = TextSecondarySlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (unlocked) "OPEN" else "PRO",
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (unlocked) EmeraldSuccess else TimerAmber
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = OnboardingDivider)
+
+                // Compact 1-Line Schedule & Selected Voice Coach Summary
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("blueprint_selected_coach_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "$startWhen • ${WeeklySchedulePlanner.formatTrainDaysSummary(restDaysIso)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OnboardingInk,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Voice Coach: ${selectedCoachPersona.title}",
+                            fontSize = 11.5.sp,
+                            color = TextSecondarySlate,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = "READY",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldSuccess
                     )
                 }
             }
+        }
 
-            HorizontalDivider(color = OnboardingDivider)
-
-            // First 4-Week Block Roadmap
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "FIRST 4-WEEK CONSISTENCY BLOCK",
-                    fontSize = 10.sp,
-                    color = TextSecondarySlate,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
-                )
-
-                listOf(
-                    "Week 1" to "Safe form & base reps (${experienceLevel.label})",
-                    "Week 2" to "+2 reps per set to build endurance",
-                    "Week 3" to "Fresh exercise angles + load step-up",
-                    "Week 4" to "First visible posture, waist & strength check"
-                ).forEach { (wkLabel, wkDesc) ->
+        // CARD 2: Research-Backed Free vs Pro Outcome Clarity + Risk-Free 7-Day Trial
+        if (!isProUnlocked) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = PureWhiteCard,
+                border = BorderStroke(1.dp, CardBorderLight),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_onboarding_blueprint_pro_offer")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = SoftSurfaceTint,
-                            modifier = Modifier.width(62.dp)
-                        ) {
-                            Text(
-                                text = wkLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = OnboardingInk,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = wkDesc,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OnboardingInk,
-                            modifier = Modifier.weight(1f)
+                            text = "APEX PRO • 7-DAY FREE TRIAL",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.7.sp,
+                            color = TimerAmber
+                        )
+                        Text(
+                            text = "$0 DUE TODAY",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondarySlate
+                        )
+                    }
+
+                    Text(
+                        text = "Go beyond Week 1 with full adaptive coaching",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = OnboardingInk,
+                        lineHeight = 21.sp
+                    )
+
+                    // Crisp 3-Row Free vs Pro Comparison (Zero box-inside-box clutter)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            Triple("Training Progression", "Week 1 only", "Weeks 1–4 Auto-Overload"),
+                            Triple("Programs & Builder", "2 starter packs", "All 25+ & Custom Plans"),
+                            Triple("Nutrition & Recovery", "Manual logging", "Auto Meals & Recovery Map")
+                        ).forEach { (feature, freeVal, proVal) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = feature,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = OnboardingInk
+                                    )
+                                    Text(
+                                        text = "Free: $freeVal",
+                                        fontSize = 11.sp,
+                                        color = TextSecondarySlate
+                                    )
+                                }
+                                Text(
+                                    text = proVal,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TimerAmber
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = OnboardingDivider)
+
+                    // Borderless 3-Point Transparent Trial Timeline
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        listOf(
+                            "Today" to "$0 • Full access",
+                            "Day 5" to "Reminder sent",
+                            "Day 7" to "Cancel anytime"
+                        ).forEach { (dayLabel, desc) ->
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = dayLabel,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OnboardingInk
+                                )
+                                Text(
+                                    text = desc,
+                                    fontSize = 10.5.sp,
+                                    color = TextSecondarySlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onStartProTrialFromOnboarding,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TimerAmber,
+                            contentColor = Color(0xFF0A0D12)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("btn_onboarding_blueprint_try_pro")
+                    ) {
+                        Text(
+                            text = "Start 7-Day Free Trial",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.4.sp
                         )
                     }
                 }
@@ -2269,21 +3382,24 @@ private fun BlueprintStatColumn(
     ) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             color = TextSecondarySlate,
-            letterSpacing = 0.5.sp
+            letterSpacing = 0.3.sp
         )
         Text(
             text = value,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontFamily = JetBrainsMonoFamily,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
             color = OnboardingInk,
             maxLines = 1
         )
         Text(
             text = unit,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal,
             color = TextSecondarySlate
         )
     }
@@ -2295,21 +3411,21 @@ private fun SelectionRadioIndicator(isSelected: Boolean) {
         Surface(
             shape = CircleShape,
             color = OnboardingInk,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = "Selected",
                     tint = PureWhiteCard,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
     } else {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(22.dp)
                 .clip(CircleShape)
                 .border(1.5.dp, Color(0xFFCBD5E1), CircleShape)
         )
@@ -2329,57 +3445,38 @@ internal fun BodySelectionCard(
     accentColor: Color,
     isTargetCard: Boolean,
     isSelected: Boolean,
-    startingShapeIdForParametric: String? = null,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) Color(0xFFF7FAFF) else PureWhiteCard,
+        shape = RoundedCornerShape(16.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(
+            width = if (isSelected) 1.75.dp else 1.dp,
+            color = if (isSelected) OnboardingInk else CardBorderLight
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = if (isSelected) 7.dp else 2.dp,
-                shape = RoundedCornerShape(20.dp),
-                spotColor = if (isSelected) Color(0x1E0F172A) else Color(0x0B0F172A)
-            )
             .testTag(testTagId)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .height(if (isTargetCard) 96.dp else 84.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(OnboardingInk)
-                )
-            }
-            if (!isTargetCard && startingShapeIdForParametric != null) {
-                ParametricStartingBodyBadge(
-                    shapeId = startingShapeIdForParametric,
-                    sex = sex,
-                    isSelected = isSelected
-                )
-            } else {
-                AnatomicalSilhouetteBadge(
-                    preset = preset,
-                    sex = sex,
-                    accentColor = accentColor,
-                    isSelected = isSelected,
-                    largeShowcase = isTargetCard
-                )
-            }
+            AnatomicalSilhouetteBadge(
+                preset = preset,
+                sex = sex,
+                accentColor = OnboardingInk,
+                isSelected = isSelected,
+                largeShowcase = isTargetCard
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2389,45 +3486,58 @@ internal fun BodySelectionCard(
                     if (topBadge != null) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = RoyalBlueSoft
+                            color = NeutralToggleTrack
                         ) {
                             Text(
                                 text = topBadge,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = topBadgeColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = OnboardingInk,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     } else {
-                        Spacer(modifier = Modifier.size(1.dp))
+                        Text(
+                            text = title,
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp,
+                            color = OnboardingInk,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                     }
 
                     SelectionRadioIndicator(isSelected = isSelected)
                 }
 
-                Text(
-                    text = title,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    color = OnboardingInk,
-                    fontWeight = FontWeight.Bold
-                )
+                if (topBadge != null) {
+                    Text(
+                        text = title,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        color = OnboardingInk,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 Text(
                     text = description,
                     fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = TextSecondarySlate
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = TextSecondarySlate,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
 
                 if (footerLine != null) {
                     Text(
                         text = footerLine,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         color = OnboardingInk.copy(alpha = 0.78f),
-                        modifier = Modifier.padding(top = 2.dp)
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }
@@ -2444,9 +3554,10 @@ internal fun StatStepperCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = PureWhiteCard,
-        modifier = modifier.shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0A0F172A))
+        border = BorderStroke(1.dp, CardBorderLight),
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
@@ -2457,15 +3568,17 @@ internal fun StatStepperCard(
         ) {
             Text(
                 text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 color = TextSecondarySlate,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.4.sp
             )
             Text(
                 text = valueText,
+                fontFamily = JetBrainsMonoFamily,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = OnboardingInk
             )
             Row(
@@ -2475,8 +3588,8 @@ internal fun StatStepperCard(
                 Surface(
                     onClick = onMinus,
                     shape = CircleShape,
-                    color = SoftSurfaceTint,
-                    modifier = Modifier.size(44.dp)
+                    color = NeutralToggleTrack,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -2490,8 +3603,8 @@ internal fun StatStepperCard(
                 Surface(
                     onClick = onPlus,
                     shape = CircleShape,
-                    color = SoftSurfaceTint,
-                    modifier = Modifier.size(44.dp)
+                    color = NeutralToggleTrack,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -2506,3 +3619,172 @@ internal fun StatStepperCard(
         }
     }
 }
+
+@Composable
+private fun CalibratingProtocolRevealScreen(
+    userFirstName: String,
+    proteinGrams: Int,
+    caloriesKcal: Int,
+    daysPerWeek: Int,
+    placeLabel: String,
+    coachName: String,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var progressPercent by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        val steps = 40
+        for (i in 1..steps) {
+            delay(38L)
+            progressPercent = (i * 100) / steps
+        }
+        delay(220L)
+        onFinished()
+    }
+
+    val milestones = remember(proteinGrams, caloriesKcal, daysPerWeek, placeLabel, coachName) {
+        listOf(
+            20 to "Calibrating body composition & timeline",
+            48 to "Locking ${proteinGrams}g daily protein & $caloriesKcal kcal target",
+            76 to "Building $daysPerWeek-day $placeLabel workout progression",
+            96 to "Syncing $coachName voice coaching engine"
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(HomeBackground)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp)
+            .testTag("screen_protocol_synthesis_reveal"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(28.dp)
+        ) {
+            // Animated Precision Ring with Tabular Percentage
+            Box(
+                modifier = Modifier.size(164.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 7.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    val topLeft = Offset(inset, inset)
+
+                    drawArc(
+                        color = Color(0xFF1F2838),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+
+                    val sweep = (progressPercent / 100f) * 360f
+                    drawArc(
+                        color = PrimaryActionBlue,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "$progressPercent%",
+                        fontFamily = JetBrainsMonoFamily,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = OnboardingInk
+                    )
+                    Text(
+                        text = "CALIBRATING",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = PrimaryActionBlue
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val headlineName = userFirstName.trim().ifBlank { "Your" }.let {
+                    if (it.equals("Your", ignoreCase = true)) "Your" else "${it}'s"
+                }
+                Text(
+                    text = "Building $headlineName Protocol",
+                    fontFamily = OutfitDisplayFamily,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OnboardingInk,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Personalizing load progressions, protein targets, and daily recovery pacing.",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = TextSecondarySlate,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = PureWhiteCard,
+                border = BorderStroke(1.dp, CardBorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    milestones.forEach { (threshold, label) ->
+                        val isDone = progressPercent >= threshold
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = if (isDone) Color(0xFF10B981) else CardBorderLight,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = if (isDone) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isDone) OnboardingInk else TextSecondarySlate
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+

@@ -47,16 +47,25 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.domain.BiologicalSex
 import com.example.domain.ExerciseAnimationType
 import com.example.domain.ExerciseZeroToHeroGuide
+import com.example.ui.theme.CardBorderLight
+import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.IsApexDarkTheme
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.PureWhiteCard
+import com.example.ui.theme.TabularNumbersStyle
+import com.example.ui.theme.TextPrimarySlate
+import com.example.ui.theme.TextSecondarySlate
 
-private val CoachDialogCard = Color(0xFFFFFFFF)
-private val CoachDialogInk = Color(0xFF0F172A)
-private val CoachDialogSlate = Color(0xFF475569)
-private val CoachDialogSoftBg = Color(0xFFF1F5F9)
-private val CoachDialogBorder = Color(0xFFE2E8F0)
-private val CoachAccentBlue = Color(0xFF1D63ED)
-private val CoachRescueBg = Color(0xFFFFF7ED)
-private val CoachRescueBorder = Color(0xFFFED7AA)
-private val CoachRescueInk = Color(0xFF9A3412)
+private val CoachDialogCard: Color get() = PureWhiteCard
+private val CoachDialogInk: Color get() = TextPrimarySlate
+private val CoachDialogSlate: Color get() = TextSecondarySlate
+private val CoachDialogSoftBg: Color get() = InnerFrameSurface
+private val CoachDialogBorder: Color get() = CardBorderLight
+private val CoachRescueBg: Color get() = if (IsApexDarkTheme) Color(0xFF2F1B12) else Color(0xFFFFF7ED)
+private val CoachRescueBorder: Color get() = if (IsApexDarkTheme) Color(0xFF6B361E) else Color(0xFFFED7AA)
+private val CoachRescueInk: Color get() = if (IsApexDarkTheme) Color(0xFFFDBA74) else Color(0xFF9A3412)
 
 /**
  * Universal Exercise Mastery & "0 → Hero" Failure Rescue Dialog:
@@ -124,10 +133,10 @@ fun ExerciseMasteryCoachDialog(
                     ) {
                         Text(
                             text = guide.movementFamilyTitle.uppercase(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CoachAccentBlue,
-                            letterSpacing = 0.5.sp,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = CoachDialogSlate,
+                            letterSpacing = 0.4.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -135,7 +144,7 @@ fun ExerciseMasteryCoachDialog(
                             text = exerciseName,
                             fontSize = 18.sp,
                             lineHeight = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = CoachDialogInk,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -144,7 +153,7 @@ fun ExerciseMasteryCoachDialog(
                             Text(
                                 text = primaryMuscle,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Normal,
                                 color = CoachDialogSlate,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -169,7 +178,7 @@ fun ExerciseMasteryCoachDialog(
                 // 2. Clean 2-Tab Segmented Switcher: [ How To Do It | Can't Do It? 0→Hero ]
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = CoachDialogSoftBg,
+                    color = NeutralToggleTrack,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp)
@@ -186,15 +195,15 @@ fun ExerciseMasteryCoachDialog(
                             color = if (!showZeroToHeroTab) CoachDialogInk else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 40.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("tab_coach_how_to")
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                                 Text(
                                     text = "How To Do It",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (!showZeroToHeroTab) Color.White else CoachDialogInk,
+                                    fontWeight = if (!showZeroToHeroTab) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (!showZeroToHeroTab) OnInvertedInk else CoachDialogSlate,
                                     maxLines = 1
                                 )
                             }
@@ -206,15 +215,15 @@ fun ExerciseMasteryCoachDialog(
                             color = if (showZeroToHeroTab) CoachDialogInk else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 40.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("tab_coach_zero_to_hero")
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                                 Text(
                                     text = "Can't Do It? 0→Hero",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (showZeroToHeroTab) Color.White else CoachDialogInk,
+                                    fontWeight = if (showZeroToHeroTab) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (showZeroToHeroTab) OnInvertedInk else CoachDialogSlate,
                                     maxLines = 1
                                 )
                             }
@@ -237,8 +246,8 @@ fun ExerciseMasteryCoachDialog(
                     if (guide.plainPurpose.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFEFF6FF),
-                            border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                            color = CoachDialogSoftBg,
+                            border = BorderStroke(1.dp, CoachDialogBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("card_coach_plain_purpose")
@@ -249,16 +258,16 @@ fun ExerciseMasteryCoachDialog(
                             ) {
                                 Text(
                                     text = "WHAT THIS EXERCISE IS FOR",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = CoachAccentBlue,
-                                    letterSpacing = 0.5.sp
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = CoachDialogSlate,
+                                    letterSpacing = 0.4.sp
                                 )
                                 Text(
                                     text = guide.plainPurpose,
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = CoachDialogInk
                                 )
                             }
@@ -267,28 +276,22 @@ fun ExerciseMasteryCoachDialog(
 
                     if (!showZeroToHeroTab) {
                         // TAB 1: HOW TO DO IT
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, CoachDialogBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            AnimatedWorkoutCharacter(
-                                animationType = animationType,
-                                exerciseName = exerciseName,
-                                containerColor = Color.White,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(148.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                            )
-                        }
+                        ExerciseGifStage(
+                            exerciseName = exerciseName,
+                            animationType = animationType,
+                            primaryMuscle = primaryMuscle,
+                            cornerRadius = 16.dp,
+                            innerPadding = 10.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(160.dp)
+                        )
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "STEP-BY-STEP EXECUTION",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = CoachDialogInk,
                                 letterSpacing = 0.4.sp
                             )
@@ -300,14 +303,16 @@ fun ExerciseMasteryCoachDialog(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(22.dp)
-                                            .background(CoachDialogSoftBg, CircleShape),
+                                            .size(24.dp)
+                                            .background(NeutralToggleTrack, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "${idx + 1}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            style = TabularNumbersStyle,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = CoachDialogInk
                                         )
                                     }
@@ -315,6 +320,7 @@ fun ExerciseMasteryCoachDialog(
                                         text = step,
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
+                                        fontWeight = FontWeight.Normal,
                                         color = CoachDialogInk,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -325,6 +331,7 @@ fun ExerciseMasteryCoachDialog(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = CoachDialogSoftBg,
+                            border = BorderStroke(1.dp, CoachDialogBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -334,15 +341,15 @@ fun ExerciseMasteryCoachDialog(
                                 Text(
                                     text = "Breathing: ${guide.breathingRule}",
                                     fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = CoachAccentBlue
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = CoachDialogInk
                                 )
                                 Text(
                                     text = "Avoid: ${guide.mistakeToAvoid}",
                                     fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Normal,
                                     color = CoachDialogSlate
                                 )
                             }
@@ -369,20 +376,20 @@ fun ExerciseMasteryCoachDialog(
                                     Text(
                                         text = "Too hard or failed mid-set?",
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.Bold,
                                         color = CoachRescueInk
                                     )
                                     Text(
                                         text = "Open the 4-Step 0 → Hero progression ladder",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Normal,
                                         color = CoachRescueInk.copy(alpha = 0.85f)
                                     )
                                 }
                                 Text(
                                     text = "0→Hero →",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = CoachRescueInk
                                 )
                             }
@@ -392,6 +399,7 @@ fun ExerciseMasteryCoachDialog(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = CoachDialogSoftBg,
+                            border = BorderStroke(1.dp, CoachDialogBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -400,25 +408,25 @@ fun ExerciseMasteryCoachDialog(
                             ) {
                                 Text(
                                     text = "WHY IT FEELS HARD AT FIRST",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = CoachAccentBlue,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = CoachDialogSlate,
                                     letterSpacing = 0.4.sp
                                 )
                                 Text(
                                     text = guide.whyPeopleStruggle,
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
                                     color = CoachDialogInk,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Normal
                                 )
                             }
                         }
 
                         Text(
                             text = "0 → HERO PROGRESSION PATH",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = CoachDialogInk,
                             letterSpacing = 0.4.sp
                         )
@@ -428,10 +436,10 @@ fun ExerciseMasteryCoachDialog(
                                 val isHeroStage = idx == guide.zeroToHeroLadder.lastIndex
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (isHeroStage) Color(0xFFEFF6FF) else CoachDialogCard,
+                                    color = if (isHeroStage) CoachDialogSoftBg else CoachDialogCard,
                                     border = BorderStroke(
-                                        1.dp,
-                                        if (isHeroStage) Color(0xFFBFDBFE) else CoachDialogBorder
+                                        if (isHeroStage) 1.5.dp else 1.dp,
+                                        if (isHeroStage) CoachDialogInk else CoachDialogBorder
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -448,21 +456,23 @@ fun ExerciseMasteryCoachDialog(
                                         ) {
                                             Text(
                                                 text = step.stepBadge,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (isHeroStage) CoachAccentBlue else CoachDialogSlate,
-                                                letterSpacing = 0.4.sp
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (isHeroStage) CoachDialogInk else CoachDialogSlate,
+                                                letterSpacing = 0.3.sp
                                             )
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = if (isHeroStage) Color.White else CoachDialogSoftBg
+                                                color = NeutralToggleTrack
                                             ) {
                                                 Text(
                                                     text = step.prescription,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    style = TabularNumbersStyle,
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     color = CoachDialogInk,
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
                                         }
@@ -478,6 +488,7 @@ fun ExerciseMasteryCoachDialog(
                                             text = step.coachingCue,
                                             fontSize = 12.sp,
                                             lineHeight = 17.sp,
+                                            fontWeight = FontWeight.Normal,
                                             color = CoachDialogSlate
                                         )
                                     }
@@ -497,16 +508,17 @@ fun ExerciseMasteryCoachDialog(
                             ) {
                                 Text(
                                     text = "FAILED MID-SET? INSTANT RESCUE TIPS",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = CoachRescueInk,
-                                    letterSpacing = 0.4.sp
+                                    letterSpacing = 0.3.sp
                                 )
                                 guide.failedSetRescueTips.forEach { tip ->
                                     Text(
                                         text = "• $tip",
                                         fontSize = 12.sp,
-                                        lineHeight = 17.sp,
+                                        lineHeight = 18.sp,
+                                        fontWeight = FontWeight.Normal,
                                         color = CoachRescueInk
                                     )
                                 }
@@ -548,7 +560,7 @@ fun ExerciseMasteryCoachDialog(
                             Text(
                                 text = "Switch to Easier Variation Now",
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }

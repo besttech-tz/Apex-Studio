@@ -1,99 +1,126 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.data.local.CalibrationProfileState
 import com.example.data.local.TrainingEnvironment
-import com.example.domain.BiologicalSex
+import com.example.data.media.ExerciseMediaRepository
+import com.example.domain.BodyFocusTierTab
 import com.example.domain.DayScheduleSlot
 import com.example.domain.ExerciseAnimationType
 import com.example.domain.ExperienceLevel
 import com.example.domain.FourWeekTrackStatus
 import com.example.domain.HomeWorkoutCatalog
-import com.example.domain.PackEquipmentFilter
+import com.example.domain.PopularGoalTab
 import com.example.domain.ProgressiveLoadEngine
+import com.example.domain.QuickFilterTag
 import com.example.domain.QuickStrikeWorkout
 import com.example.domain.SpecialtyTrackCategory
-import com.example.domain.WeeklySchedulePlanner
 import com.example.domain.WorkoutAudioCoachMode
 import com.example.domain.WorkoutIntensityMode
 import com.example.ui.MidwayWorkoutSnapshot
-import com.example.ui.components.AnimatedWorkoutCharacter
+import com.example.ui.components.BodyFocusTierSection
+import com.example.ui.components.CreateCustomWorkoutBannerCard
+import com.example.ui.components.CustomWorkoutBuilderSheet
 import com.example.ui.components.ExerciseMasteryCoachDialog
+import com.example.ui.components.FastDrawableImage
 import com.example.ui.components.FitnessAtmosphericContainer
 import com.example.ui.components.MidwayWorkoutResumeCard
+import com.example.ui.components.PopularGoalsSection
+import com.example.ui.components.QuickFilterChipsSection
+import com.example.ui.components.QuickFilterWorkoutsSheet
 import com.example.ui.components.TargetExercisesTopDirectoryCard
+import com.example.ui.components.TrainingChallengeCarousel
+import com.example.ui.components.TrainingHomeSearchBar
 import com.example.ui.components.WorkoutCoverResolver
-import com.example.ui.components.WorkoutIntensitySelectorBar
-import com.example.ui.components.WorkoutMusicStudioCard
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.CardBorderLight
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.OutfitDisplayFamily
+import com.example.ui.theme.PlusJakartaSansFamily
+import com.example.domain.ApexMonetizationEngine
+import com.example.domain.ApexProFeatureGate
+import com.example.ui.theme.PrimaryActionBlue
 import com.example.ui.theme.PureWhiteCard
-import com.example.ui.theme.SoftSurfaceTint
 import com.example.ui.theme.SubtleDivider
-import java.time.LocalDate
+import com.example.ui.theme.TextPrimarySlate
+import com.example.ui.theme.TextSecondarySlate
+import com.example.ui.theme.TimerAmber
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-private val HubInk = Color(0xFF0F172A)
-private val HubSlate = Color(0xFF475569)
-private val HubMuted = Color(0xFF64748B)
-private val HubHairline = CardBorderLight
-private val HubDivider = SubtleDivider
-private val HubLightBox = InnerFrameSurface
+private val HubInk: Color get() = TextPrimarySlate
+private val HubSlate: Color get() = TextSecondarySlate
+private val HubHairline: Color get() = CardBorderLight
+private val HubDivider: Color get() = SubtleDivider
 
 private data class HubCoachInspectTarget(
     val name: String,
@@ -105,12 +132,10 @@ private data class HubCoachInspectTarget(
 )
 
 /**
- * MONOCHROME, TRACKED 4-WEEK WORKOUT PAGE:
- * 1. Explicit 4-Week Visible-Change Track (`Week 1` → `Week 2` → `Week 3` → `Week 4`) that visibly steps up
- *    reps in Week 2 and rotates to fresh exercise variations in Weeks 3 & 4 (zero "Week A / Week B" jargon).
- * 2. Zero duplicate Experience Level questions on scheduled workouts (already calibrated in Onboarding).
- * 3. Cohesive monochrome Deep Ink & Pure White exercise list (no scattered light-blue pills).
- * 4. Standalone 7-Day & 28-Day Challenges + Extra Workouts where users pick their intensity inside each challenge.
+ * WORKOUT LIBRARY HUB (TAB 2):
+ * Dedicated workout discovery & browsing library (Tab 1 owns the daily mission & 7-day schedule):
+ * - Global Search Bar, Target Muscle & Skill Directory, Multi-Day Challenges, Body Focus Tiers,
+ *   Quick Filter Chips, Custom Workout Builder, Popular Goals, and Targeted Workout Packs.
  */
 @Composable
 internal fun WorkoutJourneyHubView(
@@ -133,12 +158,56 @@ internal fun WorkoutJourneyHubView(
     onResumeMidwayWorkout: () -> Unit = {},
     onRestartMidwayWorkout: () -> Unit = {},
     onCompleteMidwayWorkout: () -> Unit = {},
+    onOpenProPaywallForFeature: (ApexProFeatureGate) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val isProUnlocked = profile.apexPlanTier.isPro
+    var hubActiveSegment by rememberSaveable { mutableStateOf("programs") }
     var selectedCategory by rememberSaveable { mutableStateOf(SpecialtyTrackCategory.ALL) }
-    var selectedEquipmentFilter by rememberSaveable { mutableStateOf(PackEquipmentFilter.MATCHED) }
-    var showRestDayEditor by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedBodyFocusTab by rememberSaveable { mutableStateOf(BodyFocusTierTab.ABS) }
+    var selectedPopularGoalTab by rememberSaveable { mutableStateOf(PopularGoalTab.BUILD_MUSCLE) }
+    var activeQuickFilterTag by remember { mutableStateOf<QuickFilterTag?>(null) }
+    var activeExploreSheet by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCustomWorkoutBuilder by remember { mutableStateOf(false) }
     var hubCoachTarget by remember { mutableStateOf<HubCoachInspectTarget?>(null) }
+    var packsSectionTopPx by remember { mutableIntStateOf(0) }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    val isOverweightOrObese = remember(profile.selectedStartingShapeCardId, profile.currentBfBracket) {
+        profile.selectedStartingShapeCardId in setOf(
+            "shape_1_high_bf",
+            "shape_2_soft_midsection",
+            "shape_7_short_stocky"
+        ) || profile.currentBfBracket.stageNumber == 1
+    }
+
+    activeQuickFilterTag?.let { tag ->
+        QuickFilterWorkoutsSheet(
+            tag = tag,
+            environment = environment,
+            sex = profile.biologicalSex,
+            isOverweightOrObese = isOverweightOrObese,
+            onDismiss = { activeQuickFilterTag = null },
+            onSelectWorkout = { chosen ->
+                activeQuickFilterTag = null
+                onOpenSpecialtyWorkout(chosen)
+            }
+        )
+    }
+
+    if (showCustomWorkoutBuilder) {
+        CustomWorkoutBuilderSheet(
+            environment = environment,
+            isOverweightOrObese = isOverweightOrObese,
+            onDismiss = { showCustomWorkoutBuilder = false },
+            onStartCustomWorkout = { customWorkout ->
+                showCustomWorkoutBuilder = false
+                onOpenSpecialtyWorkout(customWorkout)
+            }
+        )
+    }
 
     hubCoachTarget?.let { target ->
         ExerciseMasteryCoachDialog(
@@ -154,54 +223,118 @@ internal fun WorkoutJourneyHubView(
         )
     }
 
-    val todayIso = remember { LocalDate.now().dayOfWeek.value }
-    val defaultHubDayIso = remember(weekSchedule, todayIso) {
-        val todaySlot = weekSchedule.firstOrNull { it.dayOfWeekIso == todayIso }
-        if (todaySlot != null && todaySlot.isBeforePlanStart) {
-            weekSchedule.firstOrNull { !it.isBeforePlanStart && !it.isRestDay }?.dayOfWeekIso
-                ?: weekSchedule.firstOrNull { !it.isBeforePlanStart }?.dayOfWeekIso
-                ?: todayIso
-        } else {
-            todayIso
-        }
-    }
-    var selectedDayIso by rememberSaveable(profile.planStartDateIso) { mutableIntStateOf(defaultHubDayIso) }
-
     val scrollState = rememberScrollState()
     val categoryScrollState = rememberScrollState()
 
-    val selectedSlot = weekSchedule.firstOrNull { it.dayOfWeekIso == selectedDayIso }
-        ?: weekSchedule.firstOrNull { it.isToday }
-        ?: weekSchedule.first()
+    // Progressive-Disclosure Studio Drawers (keeps Workout tab calm & uncluttered)
+    activeExploreSheet?.let { sheetMode ->
+        WorkoutExploreStudioSheet(
+            sheetMode = sheetMode,
+            onDismiss = { activeExploreSheet = null }
+        ) {
+            when (sheetMode) {
+                "muscles" -> TargetExercisesTopDirectoryCard(
+                    sex = profile.biologicalSex,
+                    environment = environment,
+                    onStartTargetWorkout = { targetPack ->
+                        activeExploreSheet = null
+                        onOpenSpecialtyWorkout(targetPack)
+                    }
+                )
+                "focus_goals" -> {
+                    BodyFocusTierSection(
+                        selectedTab = selectedBodyFocusTab,
+                        onSelectTab = { selectedBodyFocusTab = it },
+                        environment = environment,
+                        sex = profile.biologicalSex,
+                        isOverweightOrObese = isOverweightOrObese,
+                        permanentSwaps = profile.permanentExerciseSwaps,
+                        onStartWorkout = { chosen ->
+                            activeExploreSheet = null
+                            onOpenSpecialtyWorkout(chosen)
+                        }
+                    )
+                    QuickFilterChipsSection(
+                        onSelectTag = { tag ->
+                            activeExploreSheet = null
+                            activeQuickFilterTag = tag
+                        }
+                    )
+                    PopularGoalsSection(
+                        selectedGoalTab = selectedPopularGoalTab,
+                        onSelectGoalTab = { selectedPopularGoalTab = it },
+                        environment = environment,
+                        sex = profile.biologicalSex,
+                        onStartWorkout = { chosen ->
+                            activeExploreSheet = null
+                            onOpenSpecialtyWorkout(chosen)
+                        },
+                        onSeeAllWorkouts = {
+                            activeExploreSheet = null
+                            selectedCategory = SpecialtyTrackCategory.ALL
+                            coroutineScope.launch {
+                                scrollState.animateScrollTo(packsSectionTopPx)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
 
-    val sexCategories = remember(profile.biologicalSex) {
-        HomeWorkoutCatalog.categoriesForSex(profile.biologicalSex)
+    val sexCategories = remember(profile.biologicalSex, environment) {
+        HomeWorkoutCatalog.categoriesForEnvironment(profile.biologicalSex, environment)
     }
     val effectiveCategory = if (selectedCategory in sexCategories) {
         selectedCategory
     } else {
         SpecialtyTrackCategory.ALL
     }
+    val isRobolectric = remember { ExerciseMediaRepository.isRobolectricRuntime() }
+    var hydrationStage by remember { mutableIntStateOf(if (isRobolectric) 2 else 0) }
+    LaunchedEffect(Unit) {
+        if (!isRobolectric && hydrationStage < 2) {
+            withFrameNanos { }
+            hydrationStage = 1
+            withFrameNanos { }
+            hydrationStage = 2
+        }
+    }
+
+    val featuredChallenges = remember(profile.biologicalSex, environment, hydrationStage >= 1) {
+        if (hydrationStage < 1) {
+            emptyList()
+        } else {
+            HomeWorkoutCatalog.challengesForEnvironment(profile.biologicalSex, environment).take(6)
+        }
+    }
+
     val filteredWorkouts = remember(
         effectiveCategory,
-        selectedEquipmentFilter,
         environment,
         profile.biologicalSex,
         profile.selectedGoalCardId,
-        profile.selectedStartingShapeCardId
+        profile.selectedStartingShapeCardId,
+        hydrationStage >= 1
     ) {
-        HomeWorkoutCatalog.workoutsForProfile(
-            sex = profile.biologicalSex,
-            goalCardId = profile.selectedGoalCardId,
-            startingShapeId = profile.selectedStartingShapeCardId,
-            category = effectiveCategory,
-            equipmentFilter = selectedEquipmentFilter,
-            activeEnvironment = environment
-        )
+        if (hydrationStage < 1) {
+            emptyList()
+        } else {
+            HomeWorkoutCatalog.workoutsForProfile(
+                sex = profile.biologicalSex,
+                goalCardId = profile.selectedGoalCardId,
+                startingShapeId = profile.selectedStartingShapeCardId,
+                category = effectiveCategory,
+                activeEnvironment = environment
+            )
+        }
     }
-
-    val restSummary = remember(restDaysIso) {
-        WeeklySchedulePlanner.formatRestDaysSummary(restDaysIso)
+    val distinctHubCovers = remember(filteredWorkouts, profile.biologicalSex, environment) {
+        if (filteredWorkouts.isEmpty()) {
+            emptyList()
+        } else {
+            WorkoutCoverResolver.distinctCoversForWorkouts(filteredWorkouts, profile.biologicalSex, environment)
+        }
     }
 
     val strings = LocalAppStrings.current
@@ -219,133 +352,61 @@ internal fun WorkoutJourneyHubView(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp)
                 .testTag("screen_workout_journey_hub"),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // 1. Framed Athletic Studio Cover Banner + Gym / Home Switcher
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = PureWhiteCard,
-                border = BorderStroke(1.dp, HubHairline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(3.dp, RoundedCornerShape(20.dp), spotColor = Color(0x120F172A))
+            // 1. Clean Editorial Studio Header (Zero Heavy Cover Box or Promo Banners)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(132.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = WorkoutCoverResolver.bannerForWorkoutHub(profile.biologicalSex)),
-                        contentDescription = strings.navWorkout,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = "${fourWeekTrack.weekHeadline.uppercase()}  •  ${if (isHomeMode) "HOME" else "FULL GYM"}",
+                        fontFamily = JetBrainsMonoFamily,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HubSlate,
+                        letterSpacing = 0.8.sp
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xEB090D16),
-                                        Color(0xCC0F172A),
-                                        Color(0x8A0F172A)
-                                    )
-                                )
-                            )
+                    Text(
+                        text = strings.navWorkout,
+                        fontFamily = OutfitDisplayFamily,
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        color = HubInk,
+                        fontWeight = FontWeight.Bold
                     )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color.White.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
-                            ) {
-                                Text(
-                                    text = "${fourWeekTrack.weekHeadline.uppercase()}  •  ${fourWeekTrack.completedDaysInCycle}/${fourWeekTrack.totalDaysInCycle} DONE",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    letterSpacing = 0.5.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            Text(
-                                text = strings.navWorkout,
-                                fontSize = 24.sp,
-                                lineHeight = 28.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "${intensityMode.label} Mode  •  ~$estimatedDayKcal kcal / session",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.96f),
-                            shadowElevation = 2.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                listOf(
-                                    TrainingEnvironment.GYM to Pair("Gym", Icons.Default.FitnessCenter),
-                                    TrainingEnvironment.HOME to Pair("Home", Icons.Default.Home)
-                                ).forEach { (env, pair) ->
-                                    val selected = environment == env
-                                    Surface(
-                                        onClick = { onSelectEnvironment(env) },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) HubInk else Color.Transparent,
-                                        modifier = Modifier.defaultMinSize(minHeight = 32.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = pair.second,
-                                                contentDescription = null,
-                                                tint = if (selected) Color.White else HubSlate,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = pair.first,
-                                                fontSize = 11.sp,
-                                                color = if (selected) Color.White else HubInk,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
+
+                Text(
+                    text = "${intensityMode.label} • ~$estimatedDayKcal kcal",
+                    fontFamily = JetBrainsMonoFamily,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = 11.sp,
+                    color = HubSlate,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
             }
+
+            // 1A. Global Workout Library Search Bar
+            TrainingHomeSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                environment = environment,
+                sex = profile.biologicalSex,
+                onSelectWorkout = onOpenSpecialtyWorkout
+            )
 
             // 1B. Midway / Left-Off Workout Card (Continue, Start New, or Mark Complete)
             midwayWorkout?.let { midwaySnapshot ->
@@ -357,760 +418,287 @@ internal fun WorkoutJourneyHubView(
                 )
             }
 
-            // 1C. Head-to-Toe Target Exercises Directory at the VERY TOP of Workouts
-            TargetExercisesTopDirectoryCard(
-                sex = profile.biologicalSex,
-                onStartTargetWorkout = { targetPack ->
-                    onOpenSpecialtyWorkout(targetPack)
-                }
-            )
-
-        // 2. 4-Week Progressive Track + Weekly Schedule + Selected Day's Actual Exercises
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = PureWhiteCard,
-            border = BorderStroke(1.dp, HubHairline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0A0F172A))
-                .testTag("card_recommended_weekly_journey")
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Top Row: 4-Week Track Title + Rest Day Editor
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (showRestDayEditor) {
-                            "Tap days to set Rest"
-                        } else {
-                            "4-Week Visible-Change Track"
-                        },
-                        fontSize = 15.sp,
-                        color = HubInk,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-
-                    Text(
-                        text = if (showRestDayEditor) {
-                            "Done"
-                        } else {
-                            "Rest: $restSummary"
-                        },
-                        fontSize = 12.sp,
-                        color = HubInk,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showRestDayEditor = !showRestDayEditor }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .testTag("btn_hub_customize_rest_days")
-                    )
-                }
-
-                // Explicit Week 1 – Week 4 Step Selector (Replaces confusing Week A / Week B & duplicate level bar!)
-                if (!showRestDayEditor) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = HubLightBox,
-                            border = BorderStroke(1.dp, HubHairline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("btn_toggle_week_rotation")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                (1..4).forEach { wk ->
-                                    val wkSelected = fourWeekTrack.activeViewedWeek == wk
-                                    Surface(
-                                        onClick = { onSelectRotationWeek(wk) },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (wkSelected) HubInk else Color.Transparent,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .defaultMinSize(minHeight = 34.dp)
-                                            .testTag("hub_track_week_$wk")
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "Week $wk",
-                                                fontSize = 11.sp,
-                                                fontWeight = if (wkSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                color = if (wkSelected) Color.White else HubSlate,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = fourWeekTrack.weekRuleSubtitle,
-                            fontSize = 12.sp,
-                            color = HubSlate,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                // Mon–Sun Calendar Pills with Explicit Muscle Focus ("Chest", "Back", "Legs", "Rest"...)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    weekSchedule.forEach { slot ->
-                        val isSelected = !showRestDayEditor && slot.dayOfWeekIso == selectedSlot.dayOfWeekIso
-                        val isLightPastOrPreStart = !showRestDayEditor &&
-                            !isSelected &&
-                            (slot.isBeforePlanStart || (slot.isPastThisWeek && !slot.isCompleted))
-                        val pillBg = when {
-                            showRestDayEditor && slot.isRestDay -> HubInk
-                            isSelected -> HubInk
-                            isLightPastOrPreStart -> Color(0xFFF8FAFC)
-                            slot.isRestDay -> Color(0xFFF1F5F9)
-                            else -> HubLightBox
-                        }
-                        val mainCol = when {
-                            (showRestDayEditor && slot.isRestDay) || isSelected -> Color.White
-                            isLightPastOrPreStart -> Color(0xFFCBD5E1)
-                            slot.isRestDay -> HubMuted
-                            else -> HubInk
-                        }
-                        val subCol = when {
-                            (showRestDayEditor && slot.isRestDay) || isSelected -> Color.White.copy(alpha = 0.85f)
-                            isLightPastOrPreStart -> Color(0xFFCBD5E1)
-                            slot.isRestDay -> HubMuted
-                            else -> HubSlate
-                        }
-
-                        Surface(
-                            onClick = {
-                                if (showRestDayEditor) {
-                                    onToggleRestDay(slot.dayOfWeekIso)
-                                } else {
-                                    selectedDayIso = slot.dayOfWeekIso
-                                }
-                            },
-                            enabled = showRestDayEditor || !slot.isBeforePlanStart,
-                            shape = RoundedCornerShape(10.dp),
-                            color = pillBg,
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 50.dp)
-                                .testTag(
-                                    if (showRestDayEditor) {
-                                        "hub_rest_toggle_${slot.dayOfWeekIso}"
-                                    } else {
-                                        "journey_row_${slot.shortLabel.lowercase()}"
-                                    }
-                                )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = slot.shortLabel.lowercase().replaceFirstChar { it.uppercase() },
-                                    fontSize = 11.sp,
-                                    color = mainCol,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = slot.shortPillTag,
-                                    fontSize = 9.sp,
-                                    color = subCol,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Clip
-                                )
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = HubDivider)
-
-                // Selected Day Direct View: PRE-START vs REST DAY vs TRAINING DAY
-                val daySpec = selectedSlot.assignedDaySpec
-                if (selectedSlot.isBeforePlanStart) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "${selectedSlot.fullDayName} — ${selectedSlot.outcomeTitle}",
-                            fontSize = 16.sp,
-                            color = HubInk,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Your Day 1 workout begins on your chosen start date. Tap any active training day above or preview Day 1 below.",
-                            fontSize = 12.sp,
-                            color = HubSlate
-                        )
-                        Button(
-                            onClick = { onOpenScheduledDayBriefing(0) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = HubInk,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .testTag("btn_hub_start_selected_day")
-                        ) {
-                            Text(
-                                text = "Preview Day 1 Workout",
-                                fontSize = 13.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                } else if (selectedSlot.isRestDay || daySpec == null) {
-                    val restFlowWorkout = remember(selectedSlot.dayOfWeekIso, fourWeekTrack.rotationIndex) {
-                        HomeWorkoutCatalog.getRestDayBloodFlowWorkout(
-                            dayOfWeekIso = selectedSlot.dayOfWeekIso,
-                            rotationWeek = fourWeekTrack.rotationIndex
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "${selectedSlot.fullDayName} — Rest Day",
-                                fontSize = 17.sp,
-                                color = HubInk,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "No lifting today. Optional ${restFlowWorkout.title} (1 easy set each):",
-                                fontSize = 12.sp,
-                                color = HubSlate
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = HubLightBox,
-                            border = BorderStroke(1.dp, HubHairline),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                restFlowWorkout.exercises.forEachIndexed { idx, move ->
-                                    if (idx > 0) {
-                                        HorizontalDivider(color = HubDivider)
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                hubCoachTarget = HubCoachInspectTarget(
-                                                    name = move.name,
-                                                    primaryMuscle = move.targetMusclePill,
-                                                    animationType = move.animationType,
-                                                    cues = listOf(move.formCueSummary)
-                                                )
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                            .testTag("hub_rest_exercise_row_$idx"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        AnimatedWorkoutCharacter(
-                                            animationType = move.animationType,
-                                            exerciseName = move.name,
-                                            containerColor = Color.White,
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color.White)
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = move.name,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = HubInk
-                                            )
-                                            Text(
-                                                text = "${move.targetMusclePill}  •  Tap for 0→Hero tips",
-                                                fontSize = 11.sp,
-                                                color = HubSlate
-                                            )
-                                        }
-                                        Text(
-                                            text = move.setsAndRepsLabel,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = HubInk
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = { onOpenSpecialtyWorkout(restFlowWorkout) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = SoftSurfaceTint,
-                                contentColor = HubInk
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .testTag("btn_start_rest_blood_flow")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = HubInk,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Start ${restFlowWorkout.title}",
-                                fontSize = 13.sp,
-                                color = HubInk,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                } else {
-                    // TRAINING DAY: Framed cover strip + Simple/Moderate/Extensive intensity bar + exercise list!
-                    val dayCoverRes = WorkoutCoverResolver.coverForScheduledDay(
-                        daySpec,
-                        environment,
-                        profile.biologicalSex
-                    )
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(106.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                        ) {
-                            Image(
-                                painter = painterResource(id = dayCoverRes),
-                                contentDescription = selectedSlot.outcomeTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0x33090D16),
-                                                Color(0xDB090D16)
-                                            )
-                                        )
-                                    )
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "${selectedSlot.fullDayName} — ${selectedSlot.outcomeTitle}",
-                                    fontSize = 16.sp,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Week ${fourWeekTrack.activeViewedWeek}  •  ${daySpec.exercises.size} exercises${if (profile.includeWarmupAndStretch) " + warm-up" else ""}  •  ${profile.restDurationSeconds}s rest",
-                                    fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                            }
-                        }
-
-                        // 1-Tap Workout Intensity Bar: [ Simple | Moderate | Extensive ]
-                        WorkoutIntensitySelectorBar(
-                            selectedMode = intensityMode,
-                            estimatedKcal = estimatedDayKcal,
-                            onSelectMode = onSelectIntensity,
-                            testTagPrefix = "hub_intensity"
-                        )
-
-                        // Direct Monochrome Exercise List (Framed cleanly inside InnerFrameBorder)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = HubLightBox,
-                            border = BorderStroke(1.dp, InnerFrameBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                daySpec.exercises.forEachIndexed { idx, ex ->
-                                    if (idx > 0) {
-                                        HorizontalDivider(color = Color.White)
-                                    }
-                                    val variants = buildFallbackVariantsFor(
-                                        spec = ex,
-                                        index = idx,
-                                        dayIndex = daySpec.dayIndex,
-                                        experienceLevel = profile.experienceLevel,
-                                        bodyweightKg = profile.bodyweightKg,
-                                        sex = profile.biologicalSex,
-                                        completedWorkoutsCount = profile.completedWorkoutsCount,
-                                        daysPerWeek = profile.weeklyFrequency.daysCount,
-                                        trackWeekOverride = fourWeekTrack.activeViewedWeek,
-                                        intensityMode = intensityMode,
-                                        environment = profile.trainingEnvironment
-                                    )
-                                    val displayVar = variants.first()
-                                    val target = ProgressiveLoadEngine.computeTarget(
-                                        defaultLoadKg = ex.defaultLoadKg,
-                                        specTotalSets = ex.totalSets,
-                                        baseRepsOrSeconds = ex.targetRepsCount,
-                                        isTimedSeconds = displayVar.isTimedSeconds,
-                                        isBodyweight = displayVar.isBodyweight,
-                                        bodyweightKg = profile.bodyweightKg,
-                                        sex = profile.biologicalSex,
-                                        experience = profile.experienceLevel,
-                                        completedWorkoutsCount = profile.completedWorkoutsCount,
-                                        manualOffsetKg = progressionOffsets[ex.id] ?: 0f,
-                                        daysPerWeek = profile.weeklyFrequency.daysCount,
-                                        trackWeekOverride = fourWeekTrack.activeViewedWeek,
-                                        intensityMode = intensityMode
-                                    )
-                                    val loadBadge = ProgressiveLoadEngine.formatWeightShort(
-                                        target.loadKg,
-                                        displayVar.isBodyweight
-                                    )
-                                    val plainPurpose = WeeklySchedulePlanner.plainPurposeForExercise(
-                                        exerciseName = displayVar.name,
-                                        primaryMuscle = displayVar.primaryMuscle,
-                                        workoutContextTitle = selectedSlot.outcomeTitle
-                                    )
-                                    val rightTop = if (target.isTimedSeconds) {
-                                        "${target.sets} × ${target.repsOrSeconds}s"
-                                    } else {
-                                        "${target.sets} × ${target.repsOrSeconds}"
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                hubCoachTarget = HubCoachInspectTarget(
-                                                    name = displayVar.name,
-                                                    primaryMuscle = displayVar.primaryMuscle,
-                                                    animationType = displayVar.animationType,
-                                                    cues = displayVar.cues,
-                                                    breathing = displayVar.breathingPattern,
-                                                    mistake = displayVar.commonMistake
-                                                )
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 9.dp)
-                                            .testTag("hub_exercise_row_$idx"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        AnimatedWorkoutCharacter(
-                                            animationType = displayVar.animationType,
-                                            exerciseName = displayVar.name,
-                                            containerColor = Color.White,
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color.White)
-                                        )
-
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = displayVar.name,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = HubInk,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = plainPurpose,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = HubSlate,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        Column(
-                                            horizontalAlignment = Alignment.End,
-                                            verticalArrangement = Arrangement.spacedBy(1.dp)
-                                        ) {
-                                            Text(
-                                                text = rightTop,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = HubInk
-                                            )
-                                            Text(
-                                                text = loadBadge,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = HubSlate
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = { onOpenScheduledDayBriefing(daySpec.dayIndex) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = HubInk,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("btn_hub_start_selected_day")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = strings.startWorkoutCta,
-                                fontSize = 14.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2C. 5-Minute Minimum Habit Rescue Strip ("No-Zero-Day" Rule for tired/busy days)
-        Surface(
-            onClick = { onOpenSpecialtyWorkout(HomeWorkoutCatalog.LOW_ENERGY_RESCUE_WORKOUT) },
-            shape = RoundedCornerShape(16.dp),
-            color = PureWhiteCard,
-            border = BorderStroke(1.dp, HubHairline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(2.dp, RoundedCornerShape(16.dp), spotColor = Color(0x0A0F172A))
-                .testTag("hub_card_low_energy_rescue")
-        ) {
+            // 1C. Calm 3-Button Studio Discovery Strip (Progressive Disclosure — zero stacked carousel fatigue)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = SoftSurfaceTint,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Bolt,
-                                contentDescription = null,
-                                tint = HubInk,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.padding(end = 8.dp)) {
-                        Text(
-                            text = strings.lowEnergyTitle,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = HubInk
-                        )
-                        Text(
-                            text = strings.lowEnergySubtitle,
-                            fontSize = 11.sp,
-                            color = HubSlate,
-                            maxLines = 2
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = HubInk
-                ) {
-                    Text(
-                        text = strings.lowEnergyAction,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        // 3. Targeted Workout Packs & Challenges (Clean Single-Row Category Chips + Magazine Cards)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = "Challenges & Targeted Packs",
-                        fontSize = 17.sp,
-                        color = HubInk,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = if (selectedEquipmentFilter == PackEquipmentFilter.ALL_EQUIPMENT) {
-                            "Showing Gym & Home packs"
-                        } else if (isHomeMode) {
-                            "Matched for Home  •  Zero equipment"
-                        } else {
-                            "Matched for Full Gym  •  Machines & DBs"
-                        },
-                        fontSize = 12.sp,
-                        color = HubSlate
-                    )
-                }
-
-                // Subtle 1-tap toggle if user wants to browse All Gear vs Matched Gear
-                val showingAllGear = selectedEquipmentFilter == PackEquipmentFilter.ALL_EQUIPMENT
-                Surface(
-                    onClick = {
-                        selectedEquipmentFilter = if (showingAllGear) {
-                            PackEquipmentFilter.MATCHED
-                        } else {
-                            PackEquipmentFilter.ALL_EQUIPMENT
-                        }
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (showingAllGear) HubInk else SoftSurfaceTint,
-                    border = BorderStroke(1.dp, if (showingAllGear) HubInk else HubHairline),
-                    modifier = Modifier.testTag("equipment_filter_toggle_all")
-                ) {
-                    Text(
-                        text = if (showingAllGear) "All Gear ✓" else "All Gear",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (showingAllGear) Color.White else HubInk,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            // Clean Single-Row Category Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(categoryScrollState),
+                    .testTag("workout_hub_explore_tools_strip"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                sexCategories.forEach { cat ->
-                    val selected = effectiveCategory == cat
-                    Surface(
-                        onClick = { selectedCategory = cat },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) HubInk else PureWhiteCard,
-                        border = if (selected) null else BorderStroke(1.dp, HubHairline),
-                        shadowElevation = if (selected) 2.dp else 0.dp,
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 38.dp)
-                            .testTag("category_chip_${cat.id.lowercase()}")
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = cat.labelFor(profile.biologicalSex),
-                                fontSize = 12.sp,
-                                color = if (selected) Color.White else HubInk,
-                                fontWeight = FontWeight.Bold
-                            )
+                WorkoutHubToolPill(
+                    icon = Icons.Default.FitnessCenter,
+                    label = "By Muscle",
+                    testTag = "btn_hub_open_muscles_sheet",
+                    onClick = { activeExploreSheet = "muscles" },
+                    modifier = Modifier.weight(1f)
+                )
+                WorkoutHubToolPill(
+                    icon = Icons.Default.FilterList,
+                    label = "Focus & Goals",
+                    testTag = "btn_hub_open_focus_sheet",
+                    onClick = { activeExploreSheet = "focus_goals" },
+                    modifier = Modifier.weight(1f)
+                )
+                WorkoutHubToolPill(
+                    icon = if (isProUnlocked) Icons.Default.Add else Icons.Default.Lock,
+                    label = if (isProUnlocked) "Custom Plan" else "Custom • PRO",
+                    testTag = "btn_hub_open_custom_builder",
+                    isProLocked = !isProUnlocked,
+                    onClick = {
+                        if (isProUnlocked) {
+                            showCustomWorkoutBuilder = true
+                        } else {
+                            onOpenProPaywallForFeature(ApexProFeatureGate.FULL_WORKOUT_LIBRARY)
                         }
-                    }
-                }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
+            // 1D. Clean 2-Segment Library Switcher (Programs | Challenges) — Zero stacked carousel dump
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = PureWhiteCard,
                 border = BorderStroke(1.dp, HubHairline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x0A0F172A))
+                    .testTag("workout_hub_segment_switcher")
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    filteredWorkouts.forEachIndexed { idx, track ->
-                        androidx.compose.runtime.key(track.id) {
-                            if (idx > 0) {
-                                HorizontalDivider(color = HubDivider)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        "programs" to "Programs (${filteredWorkouts.size})",
+                        "challenges" to "Challenges (${featuredChallenges.size})"
+                    ).forEach { (segId, segLabel) ->
+                        val active = hubActiveSegment == segId
+                        Surface(
+                            onClick = { hubActiveSegment = segId },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) HubInk else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("btn_hub_segment_$segId")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = segLabel,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) OnInvertedInk else HubSlate,
+                                    maxLines = 1
+                                )
                             }
-                            val isRecommended = HomeWorkoutCatalog.isRecommendedForProfile(
-                                workout = track,
-                                sex = profile.biologicalSex,
-                                goalCardId = profile.selectedGoalCardId,
-                                startingShapeId = profile.selectedStartingShapeCardId
-                            )
-                            val completedChallengeCount = profile.challengeCompletedDays[track.id]?.size ?: 0
-                            StructuredWorkoutPackRow(
-                                workout = track,
-                                sex = profile.biologicalSex,
-                                isRecommended = isRecommended,
-                                completedChallengeDays = completedChallengeCount,
-                                onClick = { onOpenSpecialtyWorkout(track) }
-                            )
                         }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            if (hydrationStage >= 1) {
+                if (hubActiveSegment == "challenges") {
+                    // Dedicated Multi-Day Challenges Tab (Calm, Uncluttered Focus)
+                    if (featuredChallenges.isNotEmpty()) {
+                        TrainingChallengeCarousel(
+                            challenges = featuredChallenges,
+                            challengeCompletedDays = profile.challengeCompletedDays,
+                            sex = profile.biologicalSex,
+                            environment = environment,
+                            isProUnlocked = isProUnlocked,
+                            verticalList = true,
+                            onLockedChallengeClick = {
+                                onOpenProPaywallForFeature(ApexProFeatureGate.FULL_WORKOUT_LIBRARY)
+                            },
+                            onStartChallenge = onOpenSpecialtyWorkout,
+                            onSeeAllChallenges = {
+                                hubActiveSegment = "programs"
+                                selectedCategory = if (SpecialtyTrackCategory.CHALLENGES in sexCategories) {
+                                    SpecialtyTrackCategory.CHALLENGES
+                                } else {
+                                    SpecialtyTrackCategory.ALL
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    // Programs Tab: 5-Min Quick Finisher + Underlined Category Filter + Airy Program Cards
+                    val quickFinisher = remember(environment) {
+                        HomeWorkoutCatalog.quickHabitFinisherForEnvironment(environment)
+                    }
+                    Surface(
+                        onClick = { onOpenSpecialtyWorkout(quickFinisher) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = PureWhiteCard,
+                        border = BorderStroke(1.dp, HubHairline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
+                            .testTag("hub_card_low_energy_rescue")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = NeutralToggleTrack,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Bolt,
+                                            contentDescription = null,
+                                            tint = HubInk,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.padding(end = 8.dp)) {
+                                    Text(
+                                        text = if (isHomeMode) strings.lowEnergyTitle else quickFinisher.title,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = HubInk
+                                    )
+                                    Text(
+                                        text = if (isHomeMode) strings.lowEnergySubtitle else quickFinisher.subtitle,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = HubSlate,
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = HubInk
+                            ) {
+                                Text(
+                                    text = if (isHomeMode) strings.lowEnergyAction else "5-Min Finisher",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = OnInvertedInk,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Targeted Programs with Minimal Underlined Category Tabs
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                packsSectionTopPx = coords.positionInParent().y.roundToInt()
+                            }
+                            .testTag("section_targeted_workout_packs"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(categoryScrollState),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            sexCategories.forEach { cat ->
+                                val selected = effectiveCategory == cat
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable { selectedCategory = cat }
+                                        .padding(vertical = 8.dp)
+                                        .testTag("category_chip_${cat.id.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = cat.labelFor(profile.biologicalSex),
+                                        fontSize = 13.sp,
+                                        color = if (selected) HubInk else HubSlate,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 24.dp, height = 2.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (selected) PrimaryActionBlue else Color.Transparent)
+                                    )
+                                }
+                            }
+                        }
+
+                    val visibleWorkouts = if (hydrationStage == 1) {
+                        filteredWorkouts.take(6)
+                    } else {
+                        filteredWorkouts
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        visibleWorkouts.forEachIndexed { idx, track ->
+                            androidx.compose.runtime.key(track.id) {
+                                val isRecommended = remember(
+                                    track.id,
+                                    profile.biologicalSex,
+                                    profile.selectedGoalCardId,
+                                    profile.selectedStartingShapeCardId
+                                ) {
+                                    HomeWorkoutCatalog.isRecommendedForProfile(
+                                        workout = track,
+                                        sex = profile.biologicalSex,
+                                        goalCardId = profile.selectedGoalCardId,
+                                        startingShapeId = profile.selectedStartingShapeCardId
+                                    )
+                                }
+                                val isPackFree = ApexMonetizationEngine.isWorkoutPackUnlocked(
+                                    indexInList = idx,
+                                    activeTier = profile.apexPlanTier
+                                )
+                                val completedChallengeCount = profile.challengeCompletedDays[track.id]?.size ?: 0
+                                val resolvedCoverRes = distinctHubCovers.getOrNull(idx)
+                                    ?: WorkoutCoverResolver.coverForQuickWorkout(track, profile.biologicalSex, environment)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = PureWhiteCard,
+                                    border = BorderStroke(1.dp, HubHairline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    StructuredWorkoutPackRow(
+                                        workout = track,
+                                        coverRes = resolvedCoverRes,
+                                        isRecommended = isRecommended,
+                                        completedChallengeDays = completedChallengeCount,
+                                        isProLocked = !isPackFree,
+                                        onClick = {
+                                            if (isPackFree) {
+                                                onOpenSpecialtyWorkout(track)
+                                            } else {
+                                                onOpenProPaywallForFeature(ApexProFeatureGate.FULL_WORKOUT_LIBRARY)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -1118,32 +706,26 @@ internal fun WorkoutJourneyHubView(
 @Composable
 private fun StructuredWorkoutPackRow(
     workout: QuickStrikeWorkout,
-    sex: BiologicalSex,
+    coverRes: Int,
     isRecommended: Boolean,
     completedChallengeDays: Int = 0,
+    isProLocked: Boolean = false,
     onClick: () -> Unit
 ) {
-    val coverRes = WorkoutCoverResolver.coverForQuickWorkout(workout, sex)
     val cDays = workout.resolvedChallengeDays
     val isMultiDay = cDays > 0
     val badgeText = when {
+        isProLocked -> "PRO PROGRAM"
         cDays == 7 -> if (completedChallengeDays > 0) "7-DAY • $completedChallengeDays/7 DONE" else "7-DAY CHALLENGE"
         cDays == 14 -> if (completedChallengeDays > 0) "14-DAY • $completedChallengeDays/14 DONE" else "14-DAY CHALLENGE"
         cDays == 21 -> if (completedChallengeDays > 0) "21-DAY • $completedChallengeDays/21 DONE" else "21-DAY CHALLENGE"
         cDays >= 28 -> if (completedChallengeDays > 0) "$cDays-DAY • $completedChallengeDays/$cDays DONE" else "$cDays-DAY PLAN"
-        isRecommended -> "★ FOR YOUR GOAL"
-        else -> workout.goalFocus.badge
+        isRecommended -> "FOR YOUR GOAL"
+        else -> workout.goalFocus.badge.uppercase()
     }
-    val badgeBg = when {
-        isMultiDay -> Color(0xFFEFF6FF)
-        isRecommended -> Color(0xFFDCFCE7)
-        else -> SoftSurfaceTint
-    }
-    val badgeFg = when {
-        isMultiDay -> Color(0xFF1D4ED8)
-        isRecommended -> Color(0xFF166534)
-        else -> HubSlate
-    }
+    val badgeBg = if (isProLocked) TimerAmber.copy(alpha = 0.14f) else if (isMultiDay || isRecommended) NeutralToggleTrack else InnerFrameSurface
+    val badgeBorder = if (isProLocked) TimerAmber.copy(alpha = 0.45f) else HubHairline
+    val badgeFg = if (isProLocked) TimerAmber else HubInk
 
     Row(
         modifier = Modifier
@@ -1154,85 +736,246 @@ private fun StructuredWorkoutPackRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Image(
-            painter = painterResource(id = coverRes),
-            contentDescription = workout.title,
-            contentScale = ContentScale.Crop,
+        Box(
             modifier = Modifier
-                .size(76.dp)
+                .size(78.dp)
                 .clip(RoundedCornerShape(14.dp))
-        )
+        ) {
+            FastDrawableImage(
+                resId = coverRes,
+                contentDescription = workout.title,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (isProLocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x8807090D)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Pro Program",
+                        tint = TimerAmber,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = badgeBg
+                color = badgeBg,
+                border = BorderStroke(1.dp, badgeBorder)
             ) {
                 Text(
                     text = badgeText,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     color = badgeFg,
                     letterSpacing = 0.3.sp,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
 
             Text(
                 text = workout.title,
-                fontSize = 15.sp,
-                lineHeight = 19.sp,
+                fontFamily = OutfitDisplayFamily,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
                 color = HubInk,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.LocalFireDepartment,
-                    contentDescription = null,
-                    tint = HubMuted,
-                    modifier = Modifier.size(12.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = InnerFrameSurface,
+                    border = BorderStroke(1.dp, InnerFrameBorder)
+                ) {
+                    Text(
+                        text = "${workout.durationMinutes} MIN",
+                        fontFamily = JetBrainsMonoFamily,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        fontSize = 12.sp,
+                        color = HubInk,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = InnerFrameSurface,
+                    border = BorderStroke(1.dp, InnerFrameBorder)
+                ) {
+                    Text(
+                        text = "${workout.exercises.size} MOVES",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = HubSlate,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
                 Text(
-                    text = "${workout.durationMinutes} min  •  ${workout.exercises.size} moves  •  ~${workout.caloriesKcal} kcal",
-                    fontSize = 11.sp,
-                    color = HubMuted,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "~${workout.caloriesKcal} kcal",
+                    fontFamily = JetBrainsMonoFamily,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = 12.sp,
+                    color = HubSlate,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
                 )
             }
-
-            Text(
-                text = "Results: ${workout.resolvedResultsTimeline}",
-                fontSize = 11.sp,
-                color = Color(0xFF1D4ED8),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
 
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .background(HubInk, CircleShape),
+                .size(48.dp)
+                .background(
+                    if (isProLocked) InnerFrameSurface else HubInk,
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "Start ${workout.title}",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
+                imageVector = if (isProLocked) Icons.Default.Lock else Icons.Default.PlayArrow,
+                contentDescription = if (isProLocked) "Unlock ${workout.title} with Pro" else "Start ${workout.title}",
+                tint = if (isProLocked) TimerAmber else OnInvertedInk,
+                modifier = Modifier.size(19.dp)
             )
         }
     }
 }
+
+@Composable
+private fun WorkoutHubToolPill(
+    icon: ImageVector,
+    label: String,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isProLocked: Boolean = false
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = PureWhiteCard,
+        border = BorderStroke(1.dp, if (isProLocked) TimerAmber.copy(alpha = 0.45f) else HubHairline),
+        modifier = modifier
+            .defaultMinSize(minHeight = 52.dp)
+            .shadow(2.dp, RoundedCornerShape(14.dp), spotColor = Color(0x0A0F172A))
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = HubInk,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = HubInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkoutExploreStudioSheet(
+    sheetMode: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetTitle = when (sheetMode) {
+        "muscles" -> "Explore By Muscle"
+        "focus_goals" -> "Body Focus & Goals"
+        else -> "Workout Explorer"
+    }
+    val sheetSubtitle = when (sheetMode) {
+        "muscles" -> "Tap any muscle group to launch a targeted routine"
+        "focus_goals" -> "Filter routines by body tier, quick tags, or training goal"
+        else -> "Curated for your equipment"
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = HomeBackground,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+                .testTag("sheet_workout_explore_$sheetMode"),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = sheetTitle,
+                        fontFamily = OutfitDisplayFamily,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HubInk
+                    )
+                    Text(
+                        text = sheetSubtitle,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = HubSlate
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("btn_close_workout_explore_sheet")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close $sheetTitle",
+                        tint = HubInk
+                    )
+                }
+            }
+            content()
+        }
+    }
+}
+

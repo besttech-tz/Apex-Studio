@@ -8,14 +8,21 @@ import com.example.data.local.CombatSetLogEntity
 import com.example.data.local.DailyComplianceEntity
 import com.example.data.local.WeeklyAuditEntity
 import com.example.domain.AgeTier
+import com.example.domain.AlarmSoundSource
 import com.example.domain.BiologicalSex
+import com.example.domain.CoachPersona
+import com.example.domain.CoachVoiceGender
 import com.example.domain.CurrentBfBracket
+import com.example.domain.DailyReadinessState
+import com.example.domain.ExerciseLastLog
+import com.example.domain.ExercisePrRecord
 import com.example.domain.ExperienceLevel
 import com.example.domain.GoalBfBracket
 import com.example.domain.WeeklyFrequency
 import com.example.domain.WorkoutAudioCoachMode
 import com.example.domain.WorkoutHistoryRecord
 import com.example.domain.WorkoutIntensityMode
+import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
@@ -42,6 +49,7 @@ class ApexRepository(
     }
 
     suspend fun ensureSeededTelemetryHistory() {
+        prefsRepo.ensureDailyMetricsFresh()
         // Purge any legacy fake seeded demo rows so the Progress tab only shows real user check-ins!
         val legacyFakeTags = setOf("WEEK 01 BASELINE", "WEEK 02 AUDIT", "WEEK 03 AUDIT")
         val existing = dao.observeAllWeeklyAudits().first()
@@ -55,6 +63,9 @@ class ApexRepository(
 
     suspend fun updateAgeTier(ageTier: AgeTier) =
         prefsRepo.updateAgeTier(ageTier)
+
+    suspend fun updateAge(age: Int) =
+        prefsRepo.updateAge(age)
 
     suspend fun updateExperienceLevel(experience: ExperienceLevel) =
         prefsRepo.updateExperienceLevel(experience)
@@ -141,6 +152,10 @@ class ApexRepository(
 
     suspend fun setTrainingEnvironment(environment: com.example.data.local.TrainingEnvironment) =
         prefsRepo.updateTrainingEnvironment(environment)
+
+    suspend fun setTemporaryTodayEnvironmentOverride(
+        overrideEnvironment: com.example.data.local.TrainingEnvironment?
+    ) = prefsRepo.setTemporaryTodayEnvironmentOverride(overrideEnvironment)
 
     suspend fun setPreWaterElectrolyteChecked(checked: Boolean) =
         prefsRepo.setPreWaterElectrolyteChecked(checked)
@@ -231,11 +246,42 @@ class ApexRepository(
         dao.deleteWeeklyAuditById(id)
     }
 
-    suspend fun logMealProtein(mealTag: String, grams: Int) =
-        prefsRepo.logMealProtein(mealTag, grams)
+    suspend fun logMealProtein(mealTag: String, grams: Int, dailyFloorGrams: Int = 0) {
+        val updatedTotal = prefsRepo.logMealProtein(mealTag, grams)
+        if (dailyFloorGrams > 0) {
+            val reachedFloor = updatedTotal >= dailyFloorGrams
+            updateTodayCompliance { current ->
+                current.copy(proteinFloorLocked = reachedFloor)
+            }
+        }
+    }
 
     suspend fun addFoodTableProtein(grams: Int, dailyFloorGrams: Int) {
-        prefsRepo.addFoodTableProtein(grams)
+        val updatedTotal = prefsRepo.addFoodTableProtein(grams)
+        val reachedFloor = updatedTotal >= dailyFloorGrams
+        updateTodayCompliance { current ->
+            current.copy(proteinFloorLocked = reachedFloor)
+        }
+    }
+
+    suspend fun recordFoodIntakeDelta(
+        foodId: String,
+        proteinDelta: Int,
+        caloriesDelta: Int,
+        itemCountDelta: Int,
+        dailyFloorGrams: Int
+    ): Pair<Int, Int> {
+        val (updatedProtein, updatedCalories) = prefsRepo.recordFoodIntakeDelta(
+            foodId = foodId,
+            proteinDelta = proteinDelta,
+            caloriesDelta = caloriesDelta,
+            itemCountDelta = itemCountDelta
+        )
+        val reachedFloor = updatedProtein >= dailyFloorGrams
+        updateTodayCompliance { current ->
+            current.copy(proteinFloorLocked = reachedFloor)
+        }
+        return updatedProtein to updatedCalories
     }
 
     suspend fun updateSelectedShapeCardIds(startCardId: String?, goalCardId: String?) =
@@ -262,8 +308,12 @@ class ApexRepository(
     suspend fun resetWaterMilliliters() =
         prefsRepo.resetWaterMilliliters()
 
-    suspend fun resetDailyNutrition() =
+    suspend fun resetDailyNutrition() {
         prefsRepo.resetDailyNutrition()
+        updateTodayCompliance { current ->
+            current.copy(proteinFloorLocked = false)
+        }
+    }
 
     suspend fun setVoiceCoachEnabled(enabled: Boolean) =
         prefsRepo.setVoiceCoachEnabled(enabled)
@@ -281,8 +331,38 @@ class ApexRepository(
         enabled: Boolean
     ) = prefsRepo.updateReminderSchedule(checkpointId, hourOfDay, minute, enabled)
 
+    suspend fun setLoudAlarmMode(enabled: Boolean) =
+        prefsRepo.setLoudAlarmMode(enabled)
+
+    suspend fun setPersistentAlarmNagEnabled(enabled: Boolean) =
+        prefsRepo.setPersistentAlarmNagEnabled(enabled)
+
+    suspend fun setUse24HourClock(use24Hour: Boolean) =
+        prefsRepo.setUse24HourClock(use24Hour)
+
+    suspend fun setAlarmSnoozeMinutes(minutes: Int) =
+        prefsRepo.setAlarmSnoozeMinutes(minutes)
+
+    suspend fun setCustomAlarmTone(uriString: String, title: String) =
+        prefsRepo.setCustomAlarmTone(uriString, title)
+
+    suspend fun setAlarmSoundSource(source: AlarmSoundSource) =
+        prefsRepo.setAlarmSoundSource(source)
+
+    suspend fun setCoachPersona(persona: CoachPersona) =
+        prefsRepo.setCoachPersona(persona)
+
+    suspend fun setCoachVoiceGender(gender: CoachVoiceGender) =
+        prefsRepo.setCoachVoiceGender(gender)
+
     suspend fun updateAppLanguageCode(code: String) =
         prefsRepo.updateAppLanguageCode(code)
+
+    suspend fun updateAppThemeMode(mode: AppThemeMode) =
+        prefsRepo.updateAppThemeMode(mode)
+
+    suspend fun applyRestoredBackup(bundle: RestoredBackupBundle) =
+        prefsRepo.applyRestoredBackup(bundle)
 
     suspend fun setMeasurementsKnown(known: Boolean) =
         prefsRepo.setMeasurementsKnown(known)
@@ -325,6 +405,78 @@ class ApexRepository(
 
     suspend fun markChallengeDayCompleted(challengeId: String, dayNumber: Int) =
         prefsRepo.markChallengeDayCompleted(challengeId, dayNumber)
+
+    suspend fun updateMuscleDifficultyOverride(
+        muscleGroupId: String,
+        level: ExperienceLevel,
+        feedbackNote: String
+    ) = prefsRepo.updateMuscleDifficultyOverride(muscleGroupId, level, feedbackNote)
+
+    suspend fun savePermanentExerciseSwap(originalKey: String, replacementName: String) =
+        prefsRepo.savePermanentExerciseSwap(originalKey, replacementName)
+
+    suspend fun clearPermanentExerciseSwaps() =
+        prefsRepo.clearPermanentExerciseSwaps()
+
+    suspend fun updateDailyReadiness(readiness: DailyReadinessState) =
+        prefsRepo.updateDailyReadiness(readiness)
+
+    suspend fun recordExerciseLastPerformance(log: ExerciseLastLog) =
+        prefsRepo.recordExerciseLastPerformance(log)
+
+    suspend fun recordExercisePrRecord(record: ExercisePrRecord) =
+        prefsRepo.recordExercisePrRecord(record)
+
+    suspend fun updateAlarmDismissMission(mission: com.example.domain.AlarmDismissMission) =
+        prefsRepo.updateAlarmDismissMission(mission)
+
+    suspend fun saveGoToMeal(meal: com.example.domain.SavedGoToMeal) =
+        prefsRepo.saveGoToMeal(meal)
+
+    suspend fun deleteGoToMeal(mealId: String) =
+        prefsRepo.deleteGoToMeal(mealId)
+
+    suspend fun addProgressPhotoFromUri(uri: android.net.Uri, weightKg: Float, label: String) =
+        prefsRepo.addProgressPhotoFromUri(uri, weightKg, label)
+
+    suspend fun deleteProgressPhoto(photoId: String) =
+        prefsRepo.deleteProgressPhoto(photoId)
+
+    suspend fun activateWeeklyStreakFreeze(todayIso: String = todayIso()) =
+        prefsRepo.activateWeeklyStreakFreeze(todayIso)
+
+    suspend fun updateApexPlanTier(tier: com.example.domain.ApexPlanTier) =
+        prefsRepo.updateApexPlanTier(tier)
+
+    suspend fun consumeDailyFreeEnergy(amount: Int = 1) =
+        prefsRepo.consumeDailyFreeEnergy(amount)
+
+    suspend fun setHasSeenOnboardingPaywall(seen: Boolean) =
+        prefsRepo.setHasSeenOnboardingPaywall(seen)
+
+    suspend fun recordReviewPromptDisplayed(nowEpochMs: Long = System.currentTimeMillis()) =
+        prefsRepo.recordReviewPromptDisplayed(nowEpochMs)
+
+    suspend fun addBodyMeasurementEntry(entry: com.example.domain.BodyMeasurementEntry) =
+        prefsRepo.addBodyMeasurementEntry(entry)
+
+    suspend fun deleteBodyMeasurementEntry(entryId: String) =
+        prefsRepo.deleteBodyMeasurementEntry(entryId)
+
+    suspend fun recordStrengthCurvePoint(point: com.example.domain.StrengthCurvePoint) =
+        prefsRepo.recordStrengthCurvePoint(point)
+
+    suspend fun updateMuscleMasteryAndOverride(
+        muscleGroupId: String,
+        level: ExperienceLevel,
+        newStreakCount: Int,
+        feedbackNote: String
+    ) = prefsRepo.updateMuscleMasteryAndOverride(
+        muscleGroupId = muscleGroupId,
+        level = level,
+        newStreakCount = newStreakCount,
+        feedbackNote = feedbackNote
+    )
 
     suspend fun resetAllProgressData() {
         dao.clearAllWeeklyAudits()

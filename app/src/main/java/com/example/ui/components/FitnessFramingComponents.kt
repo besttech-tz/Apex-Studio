@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,15 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,44 +72,44 @@ import com.example.ui.theme.CardBorderLight
 import com.example.ui.theme.HomeBackground
 import com.example.ui.theme.InnerFrameBorder
 import com.example.ui.theme.InnerFrameSurface
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NeutralToggleTrack
+import com.example.ui.theme.OnInvertedInk
+import com.example.ui.theme.OutfitDisplayFamily
+import com.example.ui.theme.PlusJakartaSansFamily
 import com.example.ui.theme.PureWhiteCard
 import com.example.ui.theme.TextPrimarySlate
 import com.example.ui.theme.TextSecondarySlate
 
 /**
  * Atmospheric Fitness Canvas Backdrop:
- * Adds a subtle, structured top studio gradient + fine architectural dot-matrix pattern
- * so screens never look flat, empty, or "naked" while keeping the clean monochrome palette intact.
+ * - Renders Cool Slate (#F1F5F9) behind the system status bar so status icons stay crisp.
+ * - Enforces `.statusBarsPadding()` on the inner viewport container BEFORE any child `.verticalScroll()`,
+ *   preventing headers, logos, and scrolled cards from ever colliding with the Android clock/Wi-Fi/battery!
  */
 @Composable
 fun FitnessAtmosphericContainer(
     modifier: Modifier = Modifier,
+    respectStatusBars: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(HomeBackground)
-            .drawBehind {
-                val topBandHeight = 240.dp.toPx().coerceAtMost(size.height)
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFEAF0F7),
-                            HomeBackground
-                        ),
-                        startY = 0f,
-                        endY = topBandHeight
-                    )
-                )
-            },
-        content = content
-    )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (respectStatusBars) Modifier.statusBarsPadding() else Modifier),
+            content = content
+        )
+    }
 }
 
 /**
  * Studio Photography Banner Header Card:
- * Brings cohesive athletic gym atmosphere to Onboarding steps, Settings, My Plan, and inside pages.
+ * Uses Alignment.TopCenter + ContentScale.Crop + minimum 180.dp hero height so athlete heads/faces are never sliced off.
  */
 @Composable
 fun StudioPageBannerHeader(
@@ -118,26 +118,29 @@ fun StudioPageBannerHeader(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    bannerHeightDp: Int = 136,
+    bannerHeightDp: Int = 180,
     trailingBadgeText: String? = null
 ) {
+    val resolvedHeightDp = bannerHeightDp.coerceAtLeast(180)
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = PureWhiteCard,
+        border = BorderStroke(1.dp, CardBorderLight),
         modifier = modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x120F172A))
+            .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x100F172A))
             .clip(RoundedCornerShape(18.dp))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(bannerHeightDp.dp)
+                .height(resolvedHeightDp.dp)
         ) {
-            Image(
-                painter = painterResource(id = imageResId),
+            FastDrawableImage(
+                resId = imageResId,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize()
             )
             Box(
@@ -146,9 +149,9 @@ fun StudioPageBannerHeader(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x66090D16),
-                                Color(0xB5090D16),
-                                Color(0xEC090D16)
+                                Color(0x55090D16),
+                                Color(0x99090D16),
+                                Color(0xEB090D16)
                             )
                         )
                     )
@@ -156,7 +159,7 @@ fun StudioPageBannerHeader(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
@@ -165,51 +168,61 @@ fun StudioPageBannerHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.Black.copy(alpha = 0.42f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Black.copy(alpha = 0.56f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                     ) {
                         Text(
                             text = eyebrowBadge.uppercase(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White.copy(alpha = 0.92f),
-                            letterSpacing = 0.6.sp,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                            letterSpacing = 0.4.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
 
                     if (!trailingBadgeText.isNullOrBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.Black.copy(alpha = 0.48f)
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.Black.copy(alpha = 0.58f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                         ) {
                             Text(
                                 text = trailingBadgeText,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
+                                style = TextStyle(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = title,
+                        fontFamily = OutfitDisplayFamily,
                         fontSize = 22.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.86f),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.90f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -221,6 +234,7 @@ fun StudioPageBannerHeader(
 
 /**
  * 1-Tap Exercise Intensity Selector: [ Simple | Moderate | Extensive ]
+ * Quiet neutral surfaces (#E2E8F0 / #475569 / #0F172A) + 48dp minimum touch targets + 12sp minimum text.
  */
 @Composable
 fun WorkoutIntensitySelectorBar(
@@ -239,7 +253,7 @@ fun WorkoutIntensitySelectorBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -249,10 +263,11 @@ fun WorkoutIntensitySelectorBar(
             ) {
                 Text(
                     text = "WORKOUT INTENSITY",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     color = TextSecondarySlate,
-                    letterSpacing = 0.6.sp
+                    letterSpacing = 0.4.sp
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -260,55 +275,66 @@ fun WorkoutIntensitySelectorBar(
                     border = BorderStroke(1.dp, InnerFrameBorder)
                 ) {
                     Text(
-                        text = "~${selectedMode.estMinutes} min  •  ~$estimatedKcal kcal",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "~${selectedMode.estMinutes} MIN • ~$estimatedKcal KCAL",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimarySlate,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        style = TextStyle(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFFE5ECF4),
+                shape = RoundedCornerShape(12.dp),
+                color = NeutralToggleTrack,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(3.dp),
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     WorkoutIntensityMode.entries.forEach { mode ->
                         val selected = selectedMode == mode
                         Surface(
                             onClick = { onSelectMode(mode) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(9.dp),
                             color = if (selected) TextPrimarySlate else Color.Transparent,
                             shadowElevation = if (selected) 1.dp else 0.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 38.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("${testTagPrefix}_${mode.id.lowercase()}")
                         ) {
                             Column(
-                                modifier = Modifier.padding(vertical = 5.dp, horizontal = 4.dp),
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     text = mode.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                                    color = if (selected) Color.White else TextPrimarySlate,
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) OnInvertedInk else TextPrimarySlate,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "${mode.exercisesCount} moves",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.White.copy(alpha = 0.82f) else TextSecondarySlate,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = if (selected) OnInvertedInk.copy(alpha = 0.82f) else TextSecondarySlate,
+                                    style = TextStyle(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     maxLines = 1
                                 )
                             }
@@ -342,52 +368,53 @@ fun WorkoutAudioCoachModeSelector(
         ) {
             Text(
                 text = "COACH & MUSIC MODE",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 color = TextSecondarySlate,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.4.sp
             )
             Text(
                 text = selectedMode.label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimarySlate
             )
         }
 
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = Color(0xFFE5ECF4),
+            shape = RoundedCornerShape(12.dp),
+            color = NeutralToggleTrack,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(3.dp),
+                    .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 WorkoutAudioCoachMode.entries.forEach { mode ->
                     val isSelected = selectedMode == mode
                     Surface(
                         onClick = { onSelectMode(mode) },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = if (isSelected) TextPrimarySlate else Color.Transparent,
                         shadowElevation = if (isSelected) 1.dp else 0.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 36.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("${testTagPrefix}_${mode.id.lowercase()}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = mode.shortLabel,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = if (isSelected) Color.White else TextPrimarySlate,
-                                maxLines = 1
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) OnInvertedInk else TextPrimarySlate,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -398,10 +425,7 @@ fun WorkoutAudioCoachModeSelector(
 }
 
 /**
- * Framed Workout Motivation Music & Voice Coach Studio Card:
- * - Zero technical "128 BPM" jargon — clean motivating track names ("Drive & Power", "In The Zone", "Calm Flow")
- * - Direct 4-way Coach & Music selector (Both On | Music Only | Voice Only | Mute All)
- * - 1-tap shortcut to open the user's phone music app ("My Music")
+ * Framed Workout Motivation Music & Voice Coach Studio Card
  */
 @Composable
 fun WorkoutMusicStudioCard(
@@ -440,7 +464,7 @@ fun WorkoutMusicStudioCard(
         border = BorderStroke(1.dp, CardBorderLight),
         modifier = modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color(0x100F172A))
+            .shadow(2.dp, RoundedCornerShape(18.dp), spotColor = Color(0x100F172A))
             .testTag(testTag)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -448,12 +472,13 @@ fun WorkoutMusicStudioCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(88.dp)
+                    .height(96.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_fitness_music_studio_1794761666737),
+                FastDrawableImage(
+                    resId = R.drawable.img_fitness_music_studio_1794761666737,
                     contentDescription = "Workout Motivation Sound & Voice Coach",
                     contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(
@@ -473,7 +498,7 @@ fun WorkoutMusicStudioCard(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -485,7 +510,7 @@ fun WorkoutMusicStudioCard(
                         Surface(
                             shape = CircleShape,
                             color = Color.White.copy(alpha = 0.16f),
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (musicState.isPlaying) {
@@ -503,28 +528,31 @@ fun WorkoutMusicStudioCard(
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "MOTIVATION MUSIC & VOICE COACH",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White.copy(alpha = 0.80f),
-                                letterSpacing = 0.6.sp
+                                text = "MOTIVATION MUSIC & VOICE",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.82f),
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (musicState.isPlaying) {
                                     "Playing: ${musicState.selectedTrack.title}"
                                 } else {
-                                    "${musicState.selectedTrack.title}  •  ${effectiveMode.label}"
+                                    "${musicState.selectedTrack.title} • ${effectiveMode.label}"
                                 },
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = musicState.selectedTrack.vibeSubtitle,
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color.White.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -553,7 +581,7 @@ fun WorkoutMusicStudioCard(
                             Icon(
                                 imageVector = if (musicState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = if (musicState.isPlaying) "Pause Workout Music" else "Play Workout Music",
-                                tint = TextPrimarySlate,
+                                tint = Color(0xFF0F172A),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -566,8 +594,8 @@ fun WorkoutMusicStudioCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(InnerFrameSurface)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 WorkoutAudioCoachModeSelector(
                     selectedMode = effectiveMode,
@@ -596,24 +624,25 @@ fun WorkoutMusicStudioCard(
                                 }
                                 WorkoutMusicEngine.selectTrack(track, autoPlay = true)
                             },
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) TextPrimarySlate else PureWhiteCard,
                             border = BorderStroke(1.dp, if (isSelected) TextPrimarySlate else InnerFrameBorder),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 38.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("music_track_${track.id.lowercase()}")
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = track.shortLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isSelected) Color.White else TextPrimarySlate,
-                                    maxLines = 1
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) OnInvertedInk else TextPrimarySlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -621,29 +650,29 @@ fun WorkoutMusicStudioCard(
 
                     Surface(
                         onClick = { WorkoutMusicEngine.openPhoneMusicApp(context) },
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = PureWhiteCard,
                         border = BorderStroke(1.dp, InnerFrameBorder),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 38.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("btn_open_phone_music_app")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "My Music",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = TextPrimarySlate
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                 contentDescription = "Open Phone Music App",
                                 tint = TextSecondarySlate,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -654,10 +683,7 @@ fun WorkoutMusicStudioCard(
 }
 
 /**
- * Compact Audio & Coach Motivation Pill for Active Workout & Rest Screens:
- * Shows current motivation mode ("Both On" / "Music" / "Voice" / "Muted") and opens a 1-tap
- * Audio & Coach Motivation Sheet so the user can choose Music + Voice, Music Only, Voice Only,
- * or Mute All mid-workout without interrupting their set!
+ * Compact Audio & Coach Motivation Pill for Active Workout & Rest Screens
  */
 @Composable
 fun CompactMusicPill(
@@ -714,13 +740,15 @@ fun CompactMusicPill(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Motivation Audio & Coach",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = OutfitDisplayFamily,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimarySlate
                             )
                             Text(
                                 text = effectiveMode.description,
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
                                 color = TextSecondarySlate
                             )
                         }
@@ -756,7 +784,7 @@ fun CompactMusicPill(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minHeight = 52.dp)
                                     .testTag("sheet_audio_mode_${mode.id.lowercase()}")
                             ) {
                                 Row(
@@ -767,20 +795,21 @@ fun CompactMusicPill(
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = null,
-                                        tint = if (selected) Color.White else TextPrimarySlate,
+                                        tint = if (selected) OnInvertedInk else TextPrimarySlate,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = mode.label,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (selected) Color.White else TextPrimarySlate
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) OnInvertedInk else TextPrimarySlate
                                         )
                                         Text(
                                             text = mode.description,
-                                            fontSize = 11.sp,
-                                            color = if (selected) Color.White.copy(alpha = 0.82f) else TextSecondarySlate,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = if (selected) OnInvertedInk.copy(alpha = 0.82f) else TextSecondarySlate,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -796,10 +825,10 @@ fun CompactMusicPill(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "WORKOUT MUSIC SOUNDTRACK",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = TextSecondarySlate,
-                            letterSpacing = 0.6.sp
+                            letterSpacing = 0.4.sp
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -823,7 +852,7 @@ fun CompactMusicPill(
                                     border = BorderStroke(1.dp, if (isSelected) TextPrimarySlate else InnerFrameBorder),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 42.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
@@ -831,9 +860,9 @@ fun CompactMusicPill(
                                     ) {
                                         Text(
                                             text = track.title,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelected) Color.White else TextPrimarySlate,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) OnInvertedInk else TextPrimarySlate,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -849,17 +878,17 @@ fun CompactMusicPill(
                             border = BorderStroke(1.dp, InnerFrameBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .defaultMinSize(minHeight = 42.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Open My Phone Music App",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextPrimarySlate
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -884,16 +913,16 @@ fun CompactMusicPill(
         color = if (isAnyActive) TextPrimarySlate else InnerFrameSurface,
         border = BorderStroke(1.dp, if (isAnyActive) TextPrimarySlate else InnerFrameBorder),
         modifier = modifier
-            .defaultMinSize(minHeight = 38.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .testTag("pill_active_workout_music")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (musicState.isPlaying && effectiveMode.musicEnabled) {
-                AnimatedEqualizerBars(barColor = Color.White, compact = true)
+                AnimatedEqualizerBars(barColor = OnInvertedInk, compact = true)
             } else {
                 val pillIcon = when (effectiveMode) {
                     WorkoutAudioCoachMode.BOTH_ACTIVE -> Icons.AutoMirrored.Filled.VolumeUp
@@ -904,15 +933,15 @@ fun CompactMusicPill(
                 Icon(
                     imageVector = pillIcon,
                     contentDescription = "Motivation Audio & Coach Mode",
-                    tint = if (isAnyActive) Color.White else TextPrimarySlate,
-                    modifier = Modifier.size(14.dp)
+                    tint = if (isAnyActive) OnInvertedInk else TextPrimarySlate,
+                    modifier = Modifier.size(16.dp)
                 )
             }
             Text(
                 text = effectiveMode.shortLabel,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (isAnyActive) Color.White else TextPrimarySlate
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isAnyActive) OnInvertedInk else TextPrimarySlate
             )
         }
     }
@@ -964,7 +993,7 @@ private fun AnimatedEqualizerBars(
 }
 
 /**
- * Framed Stat Capsule — Eliminates bare floating numbers by giving every metric a crisp recessed container!
+ * Framed Stat Capsule — Tabular JetBrains Mono numbers + 12sp minimum labels
  */
 @Composable
 fun FramedStatCapsule(
@@ -988,25 +1017,32 @@ fun FramedStatCapsule(
         ) {
             Text(
                 text = label.uppercase(),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 color = TextSecondarySlate,
-                letterSpacing = 0.5.sp,
-                maxLines = 1
+                letterSpacing = 0.3.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
                 color = TextPrimarySlate,
+                style = TextStyle(
+                    fontFamily = JetBrainsMonoFamily,
+                    fontFeatureSettings = "tnum"
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subTag.isNullOrBlank()) {
                 Text(
                     text = subTag,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
                     color = TextSecondarySlate,
                     maxLines = 1
                 )
